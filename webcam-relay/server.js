@@ -32,6 +32,9 @@ const FRAME_RATE = Number(process.env.FRAME_RATE || 4);
 const WIDTH = Number(process.env.FRAME_WIDTH || 480);
 const IDLE_MS = Number(process.env.IDLE_MS || 45000);
 const FIRST_FRAME_TIMEOUT_MS = 30000;
+// An MJPEG viewer is cut after this long: a phone left open or a connection the proxy never closes
+// would otherwise keep the source read for hours (the browser reconnects if the page still shows it)
+const MAX_STREAM_MS = Number(process.env.MAX_STREAM_MS || 10 * 60000);
 
 let ffmpeg = null;
 let lastRequestAt = 0;
@@ -182,7 +185,17 @@ const server = http.createServer(async (req, res) => {
             'Cache-Control': 'no-store'
         });
         mjpegClients.add(res);
-        req.on('close', () => mjpegClients.delete(res));
+        const drop = () => {
+            clearTimeout(limit);
+            mjpegClients.delete(res);
+        };
+        const limit = setTimeout(() => {
+            drop();
+            res.end();
+        }, MAX_STREAM_MS);
+        req.on('close', drop);
+        res.on('close', drop);
+        res.on('error', drop);
         return;
     }
 

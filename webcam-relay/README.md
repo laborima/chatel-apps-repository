@@ -28,6 +28,7 @@ instance a doorbell without authentication). Run a second instance with:
 | `BASE_PATH` | URL prefix of this instance, e.g. `/doorbell-relay` |
 | `FRAME_RATE` | frames per second kept from the RTSP stream (default 4) |
 | `FRAME_WIDTH` | frame width in pixels (default 480) |
+| `MAX_STREAM_MS` | an MJPEG viewer is disconnected after this long (default 600000, 10 min): a phone left open or a connection the proxy never closes no longer keeps the source read |
 
 Route it like the webcam relay (LAN free, client certificate from outside), with its own
 router names and path prefix.
