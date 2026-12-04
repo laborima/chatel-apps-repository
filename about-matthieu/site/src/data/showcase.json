@@ -32,6 +32,28 @@
       "alt_pt": "O painel do Ocearo durante o dia: o barco em 3D no mar, com os instrumentos e o tráfego"
     },
     {
+      "id": "bomea",
+      "name": "Bomea",
+      "kicker": "Entretien · plaisance",
+      "text": "Le carnet d'entretien et l'encyclopédie du bateau de plaisance : plus de 2 600 bateaux détaillés pièce par pièce, plans d'entretien, tutos illustrés en 3D, pièces détachées et pros. En 7 langues, construit en grande partie par des agents IA.",
+      "image": "bomea.webp",
+      "alt": "La page d'accueil de Bomea : « Entretenir son bateau, tout simplement », un voilier en 3D sur la mer",
+      "links": [
+        {
+          "label": "Le site",
+          "url": "https://bomea.app/",
+          "label_en": "Website",
+          "label_pt": "Site"
+        }
+      ],
+      "kicker_en": "Boat care · sailing",
+      "text_en": "The maintenance logbook and encyclopedia of leisure boats: over 2,600 boats detailed part by part, maintenance plans, tutorials illustrated in 3D, spare parts and professionals. In 7 languages, largely built by AI agents.",
+      "alt_en": "Bomea's home page: “Boat care made simple”, a sailing boat in 3D on the sea",
+      "kicker_pt": "Manutenção · náutica",
+      "text_pt": "O caderno de manutenção e a enciclopédia do barco de recreio: mais de 2 600 barcos detalhados peça por peça, planos de manutenção, tutoriais ilustrados em 3D, peças de reposição e profissionais. Em 7 idiomas, construído em grande parte por agentes de IA.",
+      "alt_pt": "A página inicial do Bomea: um veleiro em 3D sobre o mar"
+    },
+    {
       "id": "gridviewer",
       "name": "GridViewer",
       "kicker": "Océanographie",
