@@ -1,7 +1,8 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import showcase from '../data/showcase.json';
 import highlights from '../data/highlights.json';
 import './profile.css';
+import { useScrollFx } from './scrollFx';
 import { useLang, tr, field, LANGS, LANG_NAMES } from '../i18n';
 
 // the live 3D sea (three.js + the rider model) loads after the page is on screen
@@ -56,6 +57,8 @@ export default function Profile({ onPlay }) {
         const [title, desc] = META[lang]; document.title = title;
         document.querySelector('meta[name="description"]')?.setAttribute('content', desc);
     }, [lang]);
+    const root = useRef(null);
+    useScrollFx(root, lang);
     const [scrolled, setScrolled] = useState(false);
     const [hero3d, setHero3d] = useState(false);
     const [photo, setPhoto] = useState(null);           // { list: [{ url, alt }], i }
@@ -69,7 +72,7 @@ export default function Profile({ onPlay }) {
         return () => { window.removeEventListener('scroll', f); clearTimeout(t); };
     }, []);
     return (
-        <div className="about">
+        <div className="about" ref={root}>
             <a className="skip" href="#projets">{tr('Aller au contenu', 'Skip to content', 'Pular para o conteúdo')}</a>
             <nav className={`about-nav ${scrolled ? 'scrolled' : ''}`} aria-label="Navigation">
                 <div className="wrap">
@@ -100,8 +103,7 @@ export default function Profile({ onPlay }) {
                 {hero3d ? <Suspense fallback={null}><HeroScene /></Suspense> : null}
                 <div className="hero-shade" aria-hidden="true" />
                 <div className="wrap hero-copy">
-                    <p className="eyebrow">{tr('À propos de l\'auteur', 'About the author', 'Sobre o autor')}</p>
-                    <h1><span className="grad">{user.name}</span></h1>
+                    <h1>{user.name}</h1>
                     <p className="lead">{field(highlights, 'tagline')}</p>
                     <ul className="chips">
                         {field(highlights, 'facts').map((f) => <li key={f} className="chip"><i />{f}</li>)}
@@ -125,7 +127,6 @@ export default function Profile({ onPlay }) {
                     </figure>
                     <div className="water-copy">
                         <div className="section-head">
-                            <p className="eyebrow">{tr('Sur l\'eau', 'On the water', 'No mar')}</p>
                             <h2>{tr('Voile, planche à voile, plongée', 'Sailing, windsurfing, diving', 'Vela, windsurf e mergulho')}</h2>
                             <p className="lead">{tr('La plupart de ces projets sont partis d\'un besoin sur l\'eau : savoir s\'il y aura du vent, voir le trafic la nuit, surveiller le mouillage.', 'Most of these projects started from a need on the water: knowing whether there will be wind, seeing the traffic at night, keeping an eye on the anchor.', 'Quase todos esses projetos nasceram de alguma necessidade no mar: saber se vai ventar, enxergar o tráfego à noite, ficar de olho na âncora.')}</p>
                         </div>
@@ -145,7 +146,6 @@ export default function Profile({ onPlay }) {
             <section className="section" id="projets">
                 <div className="wrap">
                     <div className="section-head">
-                        <p className="eyebrow">{tr('Projets', 'Projects', 'Projetos')}</p>
                         <h2>{tr('Logiciel, électronique, construction', 'Software, electronics, building', 'Software, eletrônica e coisas feitas à mão')}</h2>
                         <p className="lead">{tr('Logiciel de navigation, capteurs et objets construits de A à Z. Le code est sur GitHub quand il y en a.', 'Navigation software, sensors and things built from scratch. The code is on GitHub when there is some.', 'Software de navegação, sensores e objetos feitos do zero. Quando tem código, ele está no GitHub.')}</p>
                     </div>
@@ -154,8 +154,8 @@ export default function Profile({ onPlay }) {
                             <article key={p.id} className={`project ${i % 2 ? 'flip' : ''}`}>
                                 <div className={`project-img ${p.contain ? 'contain' : ''}`}><img src={PROJ + p.image} alt={field(p, 'alt')} loading="lazy" /></div>
                                 <div className="project-copy">
-                                    <p className="eyebrow">{field(p, 'kicker')}</p>
                                     <h3>{p.name}</h3>
+                                    <p className="kicker">{field(p, 'kicker')}</p>
                                     <p>{field(p, 'text')}</p>
                                     {p.more ? (
                                         <div className="project-more">
@@ -182,7 +182,6 @@ export default function Profile({ onPlay }) {
             <section className="section ride" id="ride">
                 <div className="wrap feature">
                     <div className="feature-copy">
-                        <p className="eyebrow">{tr('Le jeu', 'The game', 'O jogo')}</p>
                         <h2>{tr('Ride, sur la mer d\'Ocearo', 'Ride, on the Ocearo sea', 'Ride, no mar do Ocearo')}</h2>
                         <p className="lead">{tr('Un jeu de planche à voile et de wing foil dans le navigateur, avec mon avatar 3D, sur la mer et le ciel d\'Ocearo UI. Il s\'installe aussi comme une application sur téléphone.', 'A windsurfing and wing foiling game in the browser, with my 3D avatar, on the sea and sky of Ocearo UI. It also installs as an app on a phone.', 'Um jogo de windsurf e wing foil que roda no navegador, com meu avatar em 3D, no mar e no céu do Ocearo UI. Também dá para instalar como aplicativo no celular (o jogo está em inglês).')}</p>
                         <ul className="ticks">
