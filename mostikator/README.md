@@ -849,7 +849,7 @@ L'image est écrite dans la partition `spiffs` (offset `0x910000`, cf. `partitio
 - [x] Bruit de laser Star Wars et lumière verte sur le jet (piezo sur la tourelle + codec ES8311 et HP sur le P4)
 - [x] Contrôle manette PS5 (haut/bas, rotation, tir, LEDs) + calibration des servos en NVS
 - [x] Module détection : envoi des coordonnées, suivi du tir et du résultat
-- [x] Affichage mobile de la détection via briand.leslaborie.org (webapp SignalK)
+- [x] Affichage mobile de la détection via la webapp SignalK
 - [x] Affichage LCD : moustiques vus / tirs / réussis / loupés
 - [x] Schéma de montage de la tourelle (alimentation, câblage, eau) — voir [Montage](#montage)
 - [ ] Visée automatique : cible SignalK → servos, avec corrections (vent, distance, tir de calibration)
