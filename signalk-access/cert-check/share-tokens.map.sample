@@ -1,0 +1,3 @@
+# Read-only share links of the family tree: random token -> name of the person.
+# Managed with `family-share` on the VM (add / list / revoke); never commit the real file.
+"REPLACE_WITH_A_RANDOM_TOKEN_OF_24_CHARS" grand-parents;

@@ -1,0 +1,10 @@
+[Unit]
+Description=Pull and recreate the SignalK/Traefik/Authelia Docker stack
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=matthieu
+Group=docker
+ExecStart=/usr/local/sbin/stack-update

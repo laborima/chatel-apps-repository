@@ -1,0 +1,145 @@
+# Authelia: passkey login for the family (hardware keys), OIDC provider for SignalK.
+# Served under https://family.leslaborie.org/auth by Traefik. Secrets are files in /secrets,
+# read through the *_FILE environment variables and the template filter (see compose.yml).
+# Users and groups live in users_database.yml (watched: no restart needed).
+
+theme: auto
+
+server:
+  address: 'tcp://:9091/auth'
+  endpoints:
+    authz:
+      forward-auth:
+        implementation: ForwardAuth
+
+log:
+  level: info
+
+# Same time server as the VM (the default one was unreachable from the container).
+ntp:
+  address: 'udp://ntp.ubuntu.com:123'
+  disable_failure: true
+
+totp:
+  disable: true
+
+webauthn:
+  disable: false
+  enable_passkey_login: true
+  # A passkey used with its PIN (user_verification: required) is something you have and something
+  # you know: it counts as two factors, so Authelia never asks the password after it.
+  experimental_enable_passkey_uv_two_factors: true
+  display_name: Les Laborie
+  attestation_conveyance_preference: indirect
+  timeout: 60s
+  selection_criteria:
+    discoverability: required
+    # required: the key PIN (or the phone unlock) is asked at every sign-in, not only when available.
+    user_verification: required
+
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /config/users_database.yml
+    watch: true
+    password:
+      algorithm: argon2
+
+access_control:
+  default_policy: deny
+  rules:
+    # Never used: Authelia only shows the passkey / WebAuthn registration page when at
+    # least one rule asks for two_factor.
+    - domain: family.leslaborie.org
+      resources: ['^/auth-second-factor-placeholder$']
+      policy: two_factor
+
+    # Family portal and genealogy: any family member.
+    - domain: family.leslaborie.org
+      policy: one_factor
+
+    # The house (heating, doorbell, mosquito turret, pond lab) and the SignalK login page.
+    - domain: briand.leslaborie.org
+      resources: &house
+        - '^/(admin|signalk-maison|signalk-mostikator|signalk-poi-lab|doorbell-relay)([/?#].*)?$'
+        - '^/plugins/(signalk-maison|signalk-mostikator|signalk-poi-lab)([/?].*)?$'
+      subject: 'group:maison'
+      policy: one_factor
+    - domain: briand.leslaborie.org
+      resources: *house
+      policy: deny
+
+    # Châtel Windsurf and the harbour webcam.
+    - domain: briand.leslaborie.org
+      resources: &windsurf
+        - '^/(chatel-meteo-planner|webcam-relay)([/?#].*)?$'
+      subject: 'group:windsurf'
+      policy: one_factor
+    - domain: briand.leslaborie.org
+      resources: *windsurf
+      policy: deny
+
+    # SignalK API (read-only unless the SignalK user has more rights) and OIDC login.
+    - domain: briand.leslaborie.org
+      resources:
+        - '^/signalk([/?].*)?$'
+        - '^/skServer/loginStatus([?].*)?$'
+        - '^/plugins/.*$'
+      policy: one_factor
+
+    # Everything else on the SignalK host: admin only.
+    - domain: briand.leslaborie.org
+      subject: 'group:admin'
+      policy: one_factor
+
+session:
+  name: authelia_session
+  same_site: lax
+  expiration: 30d
+  inactivity: 30d
+  remember_me: 1y
+  cookies:
+    - domain: leslaborie.org
+      authelia_url: 'https://family.leslaborie.org/auth'
+      default_redirection_url: 'https://family.leslaborie.org/portail/'
+
+regulation:
+  max_retries: 5
+  find_time: 10m
+  ban_time: 1h
+
+storage:
+  local:
+    path: /data/db.sqlite3
+
+# No mail on purpose: one-time codes (passkey enrolment) are written to this file,
+# read them with `authelia-code` on the VM.
+notifier:
+  filesystem:
+    filename: /data/notification.txt
+
+identity_providers:
+  oidc:
+    jwks:
+      - key_id: main
+        algorithm: RS256
+        use: sig
+        key: {{ secret "/secrets/oidc-jwks.pem" | mindent 10 "|" | msquote }}
+    claims_policies:
+      signalk:
+        id_token: [groups, email, email_verified, preferred_username, name]
+    clients:
+      - client_id: signalk
+        client_name: SignalK
+        client_secret: {{ secret "/secrets/oidc-signalk-secret.hash" | msquote }}
+        public: false
+        authorization_policy: one_factor
+        consent_mode: implicit
+        claims_policy: signalk
+        redirect_uris:
+          - 'https://briand.leslaborie.org/signalk/v1/auth/oidc/callback'
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        token_endpoint_auth_method: client_secret_post

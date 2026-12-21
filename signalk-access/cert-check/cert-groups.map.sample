@@ -1,0 +1,2 @@
+# Groups given to certificate users (comma-separated, same names as in Authelia).
+owner "admin,maison,windsurf,family";

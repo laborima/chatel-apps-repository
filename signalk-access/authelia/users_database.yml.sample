@@ -1,0 +1,23 @@
+# One account per family key. Groups drive both the Authelia access rules and SignalK
+# permissions (OIDC: admin → admin, maison → read/write, others → read-only).
+#   admin    : everything (SignalK admin UI)
+#   maison   : house apps (Maison, Mostikator, POI Laboratory, doorbell) and SignalK writes
+#   windsurf : Châtel Windsurf and the harbour webcam
+#   family   : family portal and genealogy
+# Passwords are random and only used to enrol the passkeys: see README.md.
+users:
+  owner:
+    displayname: Owner
+    email: owner@example.org
+    password: '$argon2id$REPLACE'
+    groups: [admin, maison, windsurf, family]
+  relative:
+    displayname: Relative
+    email: relative@example.org
+    password: '$argon2id$REPLACE'
+    groups: [maison, windsurf, family]
+  cousin:
+    displayname: Cousin
+    email: cousin@example.org
+    password: '$argon2id$REPLACE'
+    groups: [family]

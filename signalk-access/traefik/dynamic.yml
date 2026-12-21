@@ -1,5 +1,6 @@
-# Traefik dynamic configuration (file provider) for remote SignalK access.
-# Mounted read-only at /etc/traefik/dynamic/dynamic.yml, CA at /etc/traefik/client-ca.pem.
+# Traefik dynamic configuration (file provider) for remote access: client certificate OR
+# Authelia passkey session. Mounted read-only at /etc/traefik/dynamic/dynamic.yml,
+# CA at /etc/traefik/client-ca.pem.
 
 tls:
   options:
@@ -15,13 +16,17 @@ tls:
 
 http:
   middlewares:
-    # passTLSClientCert only sets the header when a certificate was presented:
-    # drop any value sent by the client first.
+    # passTLSClientCert only sets the header when a certificate was presented, and the
+    # Remote-* identity headers only come from the gate: drop any value sent by the client.
     strip-client-cert-headers:
       headers:
         customRequestHeaders:
           X-Forwarded-Tls-Client-Cert: ""
           X-Forwarded-Tls-Client-Cert-Info: ""
+          Remote-User: ""
+          Remote-Groups: ""
+          Remote-Name: ""
+          Remote-Email: ""
 
     pass-client-cert:
       passTLSClientCert:
@@ -40,7 +45,18 @@ http:
         maxResponseBodySize: 4096
         authRequestHeaders:
           - X-Forwarded-Tls-Client-Cert-Info
+          - Cookie
+          - Accept
+        authResponseHeaders:
+          - Remote-User
+          - Remote-Groups
+          - Remote-Name
+          - Remote-Email
+        addAuthCookiesToResponse:
+          - authelia_session
 
+    # Historical name, kept because the Docker labels use it: client certificate OR
+    # Authelia session (cert-check decides, see cert-check/nginx.conf).
     require-client-cert:
       chain:
         middlewares:

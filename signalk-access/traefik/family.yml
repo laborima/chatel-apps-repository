@@ -1,0 +1,81 @@
+# family.leslaborie.org, served by briand (Caddy, 192.168.1.199:8443) except /auth (Authelia).
+#   /            bootstrap page: open, sends to the portal when a session exists, else to /genealogy/
+#   /portail/    family portal: always behind the gate (even on the LAN: it needs to know who you are)
+#   /<famille>   NFC sticker addresses (one short lowercase word, 3 to 8 letters): gate, then portal
+#   /g/<token>   read-only share link (NFC stickers): sets a cookie, opens the tree (cert-check :8081)
+#   /auth/       Authelia (login page, passkeys, OIDC provider for SignalK)
+#   /genealogy/  family tree: open from the LAN, client certificate OR passkey session from outside
+http:
+  routers:
+    family-http:
+      rule: Host(`family.leslaborie.org`)
+      entryPoints: [web]
+      middlewares: [redirect-to-https@docker]
+      service: family
+    family-auth:
+      rule: Host(`family.leslaborie.org`) && PathPrefix(`/auth`)
+      entryPoints: [websecure]
+      priority: 3000
+      service: authelia
+      tls:
+        certResolver: le
+        options: client-cert-optional
+    family-share:
+      rule: Host(`family.leslaborie.org`) && PathPrefix(`/g/`)
+      entryPoints: [websecure]
+      priority: 3000
+      middlewares: [strip-client-cert-headers]
+      service: family-share
+      tls:
+        certResolver: le
+        options: client-cert-optional
+    family-portal:
+      rule: >-
+        Host(`family.leslaborie.org`) && (PathPrefix(`/portail`) || Path(`/connexion`)
+        || PathRegexp(`^/[a-z]{3,8}$`))
+      entryPoints: [websecure]
+      priority: 2500
+      middlewares: [require-client-cert]
+      service: family
+      tls:
+        certResolver: le
+        options: client-cert-optional
+    family-root:
+      rule: Host(`family.leslaborie.org`) && (Path(`/`) || Path(`/index.html`) || Path(`/robots.txt`))
+      entryPoints: [websecure]
+      priority: 2400
+      middlewares: [strip-client-cert-headers]
+      service: family
+      tls:
+        certResolver: le
+        options: client-cert-optional
+    family-lan:
+      rule: Host(`family.leslaborie.org`) && ClientIP(`192.168.1.0/24`)
+      entryPoints: [websecure]
+      priority: 1000
+      middlewares: [strip-client-cert-headers]
+      service: family
+      tls:
+        certResolver: le
+        options: client-cert-optional
+    family-https:
+      rule: Host(`family.leslaborie.org`)
+      entryPoints: [websecure]
+      middlewares: [require-client-cert]
+      service: family
+      tls:
+        certResolver: le
+        options: client-cert-optional
+  services:
+    family:
+      loadBalancer:
+        servers:
+          - url: http://192.168.1.199:8443
+    family-share:
+      loadBalancer:
+        servers:
+          - url: http://cert-check:8081
+    authelia:
+      loadBalancer:
+        servers:
+          - url: http://authelia:9091
