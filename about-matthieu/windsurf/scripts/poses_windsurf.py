@@ -60,7 +60,6 @@ CARVE = P(heel=12, rlean=-8, rake=10, sheet=6, hips=(-0.52, -0.66, 0.76), blean=
 # ---------------------------------------------------------------- freestyle
 def W(p, **kw):
     q = dict(p); q.update(kw); return q
-MAST_HANDS = dict(LH=("mast", 1.22), RH=("mast", 1.0))
 # pop: crouch and pull the nose up
 POP = P(heave=0.05, pitch=8, hips=(-0.55, -0.70, 0.74), blean=-18, sheet=18, neck=20, head=20)
 # helitack: tack the board while the rig is back-winded and spun round the bow; the rider stays behind the mast
@@ -71,21 +70,24 @@ HELI = [(1, RIDE0), (24, HL1), (40, HL2), (56, mirror(HL1, 1)), (80, mirror(RIDE
 AJ1 = W(JB1, heave=0.75, heel=8, pitch=2, hips=(-0.30, -0.62, 0.74))
 AJ2 = W(JB2, heave=0.65, heel=4, hips=(0.0, -0.62, 0.80))
 AIRJIBE = [(1, RIDE0), (8, POP), (18, AJ1), (28, AJ2), (40, W(mirror(AJ1, 1), heave=0.1)), (54, mirror(RIDE0, 1))]
-# vulcan: pop, the board spins 180 downwind in the air, lands tail first, rig flipped clew first, then pivots and sails away on the new tack
-VA = P(heave=0.75, pitch=0, heel=-4, spin=-150, sheet=120, flip=0.3, hips=(-0.45, -0.70, 0.74), blean=-10, LH=("mast", 1.25), RH=("boom", 0.2, -1), neck=10, head=10)
-VL = P(heave=0.0, pitch=-4, heel=0, spin=-195, rlean=0, rake=16, sheet=180, flip=0.5, hips=(-0.25, -0.68, 0.86), blean=-4, neck=0, head=0, **MAST_HANDS)
-VS = P(heave=0.0, pitch=-2, heel=0, spin=-290, rlean=6, rake=16, sheet=280, flip=0.85, yaw=180, hips=(0.0, -0.70, 0.88), blean=-6,
-       LF=(0.10, -0.55, D(-0.55) + 0.06), RF=(-0.08, -0.82, D(-0.82) + 0.06), LH=("boom", 0.25, 1), RH=("mast", 1.15), neck=0, head=0, **poles(180))
-VULCAN = [(1, RIDE0), (8, POP), (20, VA), (28, VL), (44, VS), (60, W(mirror(RIDE0, 1), spin=-360))]
-# spock: a vulcan, then a full turn pivoting on the nose (tail up), before sailing away
-SP1 = W(VL, spin=-330, pitch=-14, heave=0.12, sheet=180)
-SP2 = W(VL, spin=-480, pitch=-12, heave=0.12, sheet=180)
-SPOCK = [(1, RIDE0), (8, POP), (20, VA), (28, VL), (42, SP1), (56, SP2), (70, W(VS, spin=-650)), (84, W(mirror(RIDE0, 1), spin=-720))]
-# flaka: pop, spin upwind in the air (rig flagged over the tail), land backwards, keep turning and sail away on the same tack
-FA = P(heave=0.75, pitch=0, heel=-8, spin=150, sheet=-70, flip=0.3, hips=(-0.45, -0.70, 0.74), blean=-10, LH=("mast", 1.25), RH=("boom", 0.2, -1), neck=10, head=10)
-FL = P(heave=0.0, pitch=-6, heel=0, spin=200, rlean=0, rake=16, sheet=-180, flip=0.5, hips=(-0.25, -0.68, 0.86), blean=-4, neck=0, head=0, **MAST_HANDS)
-FS = P(heave=0.0, pitch=-4, heel=-2, spin=290, rlean=-6, rake=16, sheet=-280, flip=0.2, hips=(-0.40, -0.70, 0.86), blean=-12, LH=("mast", 1.2), RH=("boom", 0.3, -1))
-FLAKA = [(1, RIDE0), (8, POP), (20, FA), (30, FL), (46, FS), (64, W(RIDE0, spin=360, sheet=-348))]
+# The spins. `sheet` is the boom's angle seen from the board: it goes round by the side away from the rider (12 -> 180 -> 348), as in
+# a jibe, while the board turns under them. Hands on the mast in the middle, on the new side of the boom at the end.
+FEET0 = dict(LF=RIDE0["LF"], RF=RIDE0["RF"], LFa=RIDE0["LFa"], RFa=RIDE0["RFa"])
+MAST_HANDS = dict(LH=("mast", 1.25), RH=("mast", 1.02))
+# vulcan: pop, the board turns half round downwind in the air, slides backwards, the feet change, sails away on the new tack
+VA = W(JB1, heave=0.75, heel=0, pitch=2, spin=-95, rlean=-4, rake=14, sheet=70, flip=0.2, hips=(-0.42, -0.66, 0.78), blean=-12, LH=("mast", 1.25), RH=("boom", 0.22, -1), **FEET0)
+VL = W(JB1, heave=0.02, heel=0, pitch=-4, spin=-185, rlean=-2, rake=16, sheet=135, flip=0.4, yaw=135, hips=(-0.18, -0.64, 0.84), blean=-4, neck=10, head=10, **MAST_HANDS, **FEET0, **poles(135))
+VJ = W(JB2, heel=0, pitch=-3, spin=-240)
+VS = W(mirror(JB1, 1), heel=0, pitch=-1, spin=-310)
+VULCAN = [(1, RIDE0), (8, POP), (18, VA), (28, VL), (38, VJ), (49, VS), (60, W(mirror(RIDE0, 1), spin=-360))]
+# spock: a vulcan, then one more turn on the nose (tail up), rig and rider turning together, before sailing away
+SPOCK = [(1, RIDE0), (8, POP), (18, VA), (28, VL), (40, W(VJ, spin=-300, pitch=-12, heave=0.10)), (56, W(VJ, spin=-520, pitch=-12, heave=0.10)),
+         (70, W(VS, spin=-655)), (84, W(mirror(RIDE0, 1), spin=-720))]
+# flaka: pop, the board spins upwind, the sail let out, lands backwards, keeps turning and sails away on the same tack
+FA = W(VA, heel=-4, spin=125, sheet=60, yaw=95)
+FL = W(VL, heave=0.02, pitch=-7, spin=205, sheet=115, yaw=118, **poles(118))
+FS = W(JB1, heel=-2, pitch=-3, spin=295, rake=14, sheet=45, flip=0.1, hips=(-0.45, -0.68, 0.80), blean=-14, LH=("boom", 0.13, -1), RH=("boom", 0.33, -1), **FEET0)
+FLAKA = [(1, RIDE0), (8, POP), (20, FA), (32, FL), (48, FS), (64, W(RIDE0, spin=360))]
 
 ONEFH2 = W(ONEF, RH=("free", (-1.35, -0.85, 2.25)), pRA=(-0.2, -0.6, 0.5), blean=-22)
 CROUCH = P(pitch=7, rlean=-20, rake=10, sheet=10, hips=(-0.62, -0.70, 0.66), blean=-22, neck=20, head=20)   # pop: legs loaded, tail pressed

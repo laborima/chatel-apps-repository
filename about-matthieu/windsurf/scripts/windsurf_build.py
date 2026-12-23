@@ -404,9 +404,8 @@ def apply_pose(a, b, w, extra=None):
     g = lambda k: lerp(a[k], b[k], w) + e.get(k, 0.0)
     gs = lambda k: lerp(a.get(k, 0.0), b.get(k, 0.0), w) + e.get(k, 0.0)            # optional channels
     root.rotation_euler = Euler((math.radians(g("pitch")), math.radians(g("heel")), math.radians(g("spin")))); root.location = (0, 0, g("heave"))
-    # spins (freestyle): the board turns under the rig, which keeps its orientation to the wind
-    rig.matrix_basis = Matrix.Translation(MAST_FOOT) @ Matrix.Rotation(-math.radians(g("spin")), 4, "Z") @ Matrix.Translation(-MAST_FOOT) @ \
-        rig_pose_matrix(a, b, w, g)
+    # spins (freestyle): lean, rake and sheet are those seen from the board, so that the mast stays in the rider's hands
+    rig.matrix_basis = rig_pose_matrix(a, b, w, g)
     bpy.context.view_layer.update()
     RW, BW = rig.matrix_world, root.matrix_world
     for fk_, tk in (("LF", "LeftFoot"), ("RF", "RightFoot")):
