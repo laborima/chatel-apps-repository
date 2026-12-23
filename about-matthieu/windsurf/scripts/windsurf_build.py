@@ -93,6 +93,7 @@ else:
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 arm.name = "Rider"; arm.data.name = "Rider"
 exec(open(f"{WS}/suit_fit.py").read())            # sleeves in one piece
+exec(open(f"{WS}/arm_sleeves.py").read())         # smooth sleeves with a cuff, rounder hands
 
 def mat(name, rgba, rough=0.5, metal=0.0, alpha=1.0, emit=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; p = m.node_tree.nodes["Principled BSDF"]
@@ -367,10 +368,36 @@ def grip(h, RW, sd, shoulder):
         M = Matrix.Rotation(min(0.32, max(-0.32, 0.6 * math.atan2(n_.dot(y_.cross(d)), y_.dot(d)))), 3, n_) @ M; wrist = p - M @ hold
     return wrist, M.to_quaternion()
 
+# shoulder to wrist with the elbow at 80 degrees: a rider never folds the arms tighter than that on the gear
+def slide(h, RW, sd, sh, lim):
+    """The same hold moved along its tube to the first place the arm reaches (boom: towards the mast; mast: up or down), else the nearest one."""
+    if h[0] not in ("boom", "mast"): return h
+    at = lambda x: (h[0], x, *h[2:]); off = grip(h, RW, sd, sh)[0] - hand_pos(h, RW)
+    far = lambda x: (hand_pos(at(x), RW) + off - sh).length
+    if far(h[1]) <= lim: return h
+    end = 0.06 if h[0] == "boom" else min((0.7 + k * 0.02 for k in range(56)), key=far)
+    xs = [h[1] + (end - h[1]) * k / 60 for k in range(61)]; ds = [far(x) for x in xs]
+    for k in range(1, 61):
+        if ds[k] <= lim: return at(xs[k - 1] + (xs[k] - xs[k - 1]) * (ds[k - 1] - lim) / max(1e-9, ds[k - 1] - ds[k]))
+    return at(xs[ds.index(min(ds))])
+
+def hold_between(ha, hb, w, RW, sd, sh, lim=None):
+    """Wrist and hand between two keys. On one and the same tube the hand follows the tube; from one tube to another it crosses over."""
+    if ha[0] != "free" and (ha[0], ha[2:]) == (hb[0], hb[2:]): hs = [(ha[0], lerp(ha[1], hb[1], w), *ha[2:])]
+    else: hs = [ha, hb]
+    if lim: hs = [slide(h, RW, sd, sh, lim) for h in hs]
+    gs_ = [grip(h, RW, sd, sh) for h in hs]
+    return gs_[0] if len(gs_) == 1 else (gs_[0][0].lerp(gs_[1][0], w), gs_[0][1].slerp(gs_[1][1], w))
+
+TUBES = [grip_local(h)[0] for h in ([("hdl", t / 50, sd_) for t in range(15, 86) for sd_ in (-1, 1)] if os.environ.get("MODE") == "wing" else
+                                    [("boom", t / 50, sd_) for t in range(51) for sd_ in (-1, 1)] + [("mast", 0.5 + t / 40) for t in range(61)])]
+NEAR = {sd: math.sqrt(la * la + lb * lb - 2 * la * lb * math.cos(math.radians(80))) for sd, (la, lb) in ARM_LEN.items()}
+
 def smooth(w): return w * w * (3 - 2 * w)
 def lerp(a, b, w): return a + (b - a) * w
 def lerpv(a, b, w): return tuple(lerp(x, y, w) for x, y in zip(a, b))
 
+CHEST = bones["Spine2"].matrix_local.to_3x3().inverted() @ Vector((0, -1, 0)); GAP = {}      # chest direction (the avatar faces -Y at rest)
 def apply_pose(a, b, w, extra=None):
     """Pose between keys a and b (w in 0..1, already eased). extra: per-frame additions (chop, sway)."""
     e = extra or {}
@@ -401,9 +428,9 @@ def apply_pose(a, b, w, extra=None):
         RW = rig.matrix_world
         for hk, sd in (("LH", "Left"), ("RH", "Right")):
             shoulder = arm.matrix_world @ pb[sd + "Arm"].head
-            pa_, qa = grip(a[hk], RW, sd, shoulder); pb2, qb = grip(b[hk], RW, sd, shoulder)
-            T[sd + "Hand"].location = pa_.lerp(pb2, w)
-            HR[sd].rotation_mode = "QUATERNION"; HR[sd].rotation_quaternion = qa.slerp(qb, w)
+            p_, q_ = hold_between(a[hk], b[hk], w, RW, sd, shoulder)
+            T[sd + "Hand"].location = p_
+            HR[sd].rotation_mode = "QUATERNION"; HR[sd].rotation_quaternion = q_
     hand_targets()
     # place the rider; if a grip is out of reach, the gear comes to the hands (RIG_GIVE: the wing is held freely,
     # a windsurf rig is pulled to windward round the mast foot) and the body moves the rest of the way
@@ -421,6 +448,19 @@ def apply_pose(a, b, w, extra=None):
         hips = hips + pull * worst * (1 - RIG_GIVE)
         give_rig(BW.inverted().to_3x3() @ (-pull * worst * RIG_GIVE))
         bpy.context.view_layer.update(); hand_targets()
+    # nor may the arms fold up: a grip closer than NEAR to the shoulder pushes body and rig apart, across the deck
+    BR = BW.to_3x3()
+    for _ in range(10):
+        worst, push = 0.0, Vector()
+        for sd in held:
+            d = arm.matrix_world @ pb[sd + "Arm"].head - T[sd + "Hand"].location
+            tight = NEAR[sd] - d.length
+            if tight <= 0: continue
+            v = BR.inverted() @ (d + (arm.matrix_world @ pb["Spine1"].head - T[sd + "Hand"].location)); v.z = 0.0
+            push += (BR @ v.normalized()) * tight; worst = max(worst, tight)
+        if worst <= 0.004: break
+        hips = hips + push * 0.55; give_rig(BR.inverted() @ (-push * 0.35))
+        place_rider(g("yaw") + g("spin"), g("blean"), hips); bpy.context.view_layer.update(); hand_targets()
     # the feet come first: when hands and feet pull him apart (a spin, a step round the mast), the body stays within reach of
     # the planted feet and the hand slides along the boom towards the mast
     planted = [(sd, T[sd + "Foot"].location) for fk_, sd in (("LF", "Left"), ("RF", "Right")) if a[fk_][2] < 0.4 and b[fk_][2] < 0.4]
@@ -433,6 +473,11 @@ def apply_pose(a, b, w, extra=None):
             if o_ > 0.001: hips = hips + d.normalized() * o_ * 0.8; over = max(over, o_)
         if over <= 0.002: break
     hand_targets()
+    for hk, sd in (("LH", "Left"), ("RH", "Right")):           # out of reach: the hand slides along the tube first
+        if sd not in held: continue
+        sh = arm.matrix_world @ pb[sd + "Arm"].head
+        if (T[sd + "Hand"].location - sh).length > REACH[sd] * 0.97:
+            T[sd + "Hand"].location, HR[sd].rotation_quaternion = hold_between(a[hk], b[hk], w, rig.matrix_world, sd, sh, REACH[sd] * 0.97)
     for sd in held:
         sh = arm.matrix_world @ pb[sd + "Arm"].head; p0, q0 = T[sd + "Hand"].location.copy(), HR[sd].rotation_quaternion.copy(); lim = REACH[sd] * 0.985
         if (p0 - sh).length <= lim: continue
@@ -443,8 +488,19 @@ def apply_pose(a, b, w, extra=None):
         hi = min(near_, max(0.0, (-B_ - math.sqrt(disc)) / A_)) if disc > 0 and A_ > 1e-9 else near_
         p1 = p0.lerp(pm, hi); d = p1 - sh                          # still too far: he lets go for a moment, arm stretched to it
         T[sd + "Hand"].location = sh + d * min(1.0, lim / d.length); HR[sd].rotation_quaternion = q0.slerp(qm, hi)
+    # a hand that changes grips past the shoulder goes round it, in front of the chest, instead of folding the arm
+    fwd = (arm.matrix_world.to_3x3() @ pb["Spine2"].matrix.to_3x3() @ CHEST).normalized()
+    for sd in held:
+        sh = arm.matrix_world @ pb[sd + "Arm"].head; d = T[sd + "Hand"].location - sh; near = NEAR[sd] * 0.92; soft = 0.015
+        L = d.length; L2 = near + soft * math.log1p(math.exp((L - near) / soft)) if L < near + 6 * soft else L       # soft lower limit
+        if L2 - L < 0.002: continue
+        k = min(1.0, (L2 - L) / 0.15); v = (d.normalized() + fwd * 0.8 * k).normalized()
+        T[sd + "Hand"].location = sh + v * L2
     for sd in ("Left", "Right"):
         bpy.context.view_layer.update()
+        if sd in held:                                         # build report: how far the palm is from the nearest place to hold
+            hold = T[sd + "Hand"].location + HR[sd].rotation_quaternion @ bar_in_hand(sd)
+            GAP.setdefault(sd, []).append(min((rig.matrix_world @ q - hold).length for q in TUBES))
         GRIP[sd].matrix_world = Matrix.LocRotScale(T[sd + "Hand"].location, HR[sd].rotation_quaternion, None)
     for sd, k in (("Left", "LFa"), ("Right", "RFa")):
         q = foot_quat(sd, math.radians(g("yaw") - 90 + g(k)), BW)
@@ -505,7 +561,7 @@ for name, n, fn in CLIPS:
     for idb in ANIMATED: idb.animation_data.action = bpy.data.actions.new(f"{name}_{idb.name}")
     for tr in tracks: tr.mute = True
     bpy.context.view_layer.objects.active = arm; arm.select_set(True)
-    close_fingers(OPEN_HANDS.get(name, ()))
+    close_fingers(OPEN_HANDS.get(name, ())); GAP.clear()
     for f in range(1, n + 1):
         sc.frame_set(f); fn(f, n)
         for o in (root, rig, arm, *T.values()):
@@ -515,6 +571,7 @@ for name, n, fn in CLIPS:
         for o in FROT.values(): o.keyframe_insert("rotation_quaternion", frame=f)
         for kn in ("flutter", "flip"): sk.key_blocks[kn].keyframe_insert("value", frame=f)
         for bn in ("Neck", "Head", "Spine", "Spine1", "Spine2"): pb[bn].keyframe_insert("rotation_euler", frame=f)
+    print("line gap to the tubes, cm:", name, {k: (round(100 * max(v), 1), f"{sum(x > 0.05 for x in v)}/{n} frames") for k, v in GAP.items()})
     bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="SELECT")
     bpy.ops.nla.bake(frame_start=1, frame_end=n, step=1, only_selected=True, visual_keying=True, clear_constraints=False,
                      use_current_action=True, bake_types={"POSE"})

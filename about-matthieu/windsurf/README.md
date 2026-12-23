@@ -34,6 +34,9 @@ knees, back and head, from the wind and the turns in `site/src/game/bodyLayer.js
 Hands (`scripts/hand_grip.py`): the tube always sits at the root of the fingers, each phalanx turns until it touches it, the
 thumb goes underneath, and the hand turns round the tube into line with the forearm. The game rolls the forearm with the
 hand (`site/src/game/armIK.js`). `scripts/suit_fit.py` joins the short-sleeved top to the arm: one sleeve down to the wrist.
+`scripts/arm_sleeves.py` then replaces the avatar's coarse arm by a smooth lofted sleeve (soft elbow and wrist, clean cuff) and
+rounds off the hands. `apply_pose()` keeps the elbows open (`NEAR`) and slides a hand along its tube when the arm is too short;
+the build prints the real distance from palm to tube for every clip.
 
 Pose knobs (environment): `HZ` hip height above the deck (0.88 m), `HX` hip offset to windward, `POLE_LEG`, `POLE_ARM`.
 The paths in the scripts point to the working directories used to build it; adjust them for another machine.

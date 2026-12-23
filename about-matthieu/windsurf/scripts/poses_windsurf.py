@@ -48,7 +48,7 @@ DK2 = P(heel=8, rlean=0, rake=-30, sheet=0, flip=0.5, hips=(0.0, -0.62, 0.66), b
 DUCK = [(1, RIDE0), (18, DK1), (32, DK2), (46, mirror(DK1)), (62, mirror(RIDE0))]
 
 # --- held poses for the game to blend: tuck (jumps, loops), one-footer, deep carve
-TUCK = P(heel=-14, pitch=6, rlean=-24, rake=8, sheet=6, hips=(-0.66, -0.70, 0.76), blean=-24, neck=20, head=20)   # rig pulled down to the rider
+TUCK = P(heel=-14, pitch=6, rlean=-12, rake=8, sheet=6, hips=(-0.72, -0.70, 0.76), blean=-24, neck=20, head=20)   # rig pulled down to the rider
 ONEF = P(heel=-18, pitch=4, rlean=-12, sheet=8, hips=(-0.55, -0.66, 0.84), blean=-20,
          RF=(-1.30, -1.15, 1.10), pRL=(-0.2, -0.9, 0.7), neck=20, head=25)         # back leg thrown out to windward, well clear of the board
 # one-hander: back hand released, arm thrown up and back; and the one-foot one-hand combo
