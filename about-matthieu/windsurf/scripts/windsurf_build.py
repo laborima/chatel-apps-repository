@@ -58,7 +58,8 @@ if AVATAR_GLB:
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     if arm.animation_data: arm.animation_data_clear()
     for pb_ in arm.pose.bones: pb_.matrix_basis.identity()
-    exec(open(f"{WS}/rider_shape.py").read())         # 1.78 m, a windsurfer's build
+    SHAPED = os.environ.get("SHAPED") == "1"          # avatar_from_model.py: already at his height, in his wetsuit
+    if not SHAPED: exec(open(f"{WS}/rider_shape.py").read())         # 1.78 m, a windsurfer's build
     if os.environ.get("NOFACE") == "1":               # lighter: no facial expressions, no teeth or tongue (Ocearo UI)
         for o_ in list(bpy.data.objects):
             if o_.type != "MESH" or o_.parent != arm: continue
@@ -69,15 +70,15 @@ if AVATAR_GLB:
         pr_ = next(n for n in mt_.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         for l_ in list(pr_.inputs["Alpha"].links): mt_.node_tree.links.remove(l_)
         pr_.inputs["Alpha"].default_value = 1.0; mt_.surface_render_method = "DITHERED"; mt_.blend_method = "OPAQUE" if hasattr(mt_, "blend_method") else None
-    paint_wetsuit(bm_, ("Hand", "Head", "Neck"))
+    if not SHAPED: paint_wetsuit(bm_, ("Hand", "Head", "Neck"))
     # Avaturn removes the body under the clothes: the outfit becomes the wetsuit (black neoprene, original folds kept)
     for o in bpy.data.objects:
         if o.type == "MESH" and any(k in o.name for k in ("_look_", "_shoes_")):
             for mt_ in o.data.materials:
                 pr_ = next(n for n in mt_.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
                 for l_ in list(pr_.inputs["Base Color"].links): mt_.node_tree.links.remove(l_)
-                pr_.inputs["Base Color"].default_value = (0.02, 0.022, 0.025, 1)
-                pr_.inputs["Roughness"].default_value = 0.55
+                pr_.inputs["Base Color"].default_value = (0.013, 0.014, 0.017, 1)
+                pr_.inputs["Roughness"].default_value = 0.62
                 for l_ in list(pr_.inputs["Alpha"].links): mt_.node_tree.links.remove(l_)
                 pr_.inputs["Alpha"].default_value = 1.0
 else:
@@ -91,6 +92,7 @@ else:
         if n.type == "TEX_IMAGE": n.image = bpy.data.images.load(f"{WS}/skin_wetsuit.png")
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 arm.name = "Rider"; arm.data.name = "Rider"
+exec(open(f"{WS}/suit_fit.py").read())            # sleeves in one piece
 
 def mat(name, rgba, rough=0.5, metal=0.0, alpha=1.0, emit=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; p = m.node_tree.nodes["Principled BSDF"]
@@ -171,6 +173,8 @@ print("ankle height", round(ANKLE, 3))
 
 REACH = {sd: (bones[sd + "Arm"].head_local - bones[sd + "ForeArm"].head_local).length
               + (bones[sd + "ForeArm"].head_local - bones[sd + "Hand"].head_local).length for sd in ("Left", "Right")}
+LEG = {sd: (bones[sd + "UpLeg"].head_local - bones[sd + "Leg"].head_local).length
+            + (bones[sd + "Leg"].head_local - bones[sd + "Foot"].head_local).length for sd in ("Left", "Right")}
 # grips: where each hand holds the gear (wrist position + hand orientation), as empties on the rig, animated with
 # every clip. The game runs a two-bone arm IK onto them each frame, so the hands stay on the wishbone / wing handles
 # even while it blends two clips (e.g. riding -> tucked jump).
@@ -179,44 +183,105 @@ for sd, nm in (("Left", "GripL"), ("Right", "GripR")):
     e = bpy.data.objects.new(nm, None); sc.collection.objects.link(e); e.parent = rig; e.rotation_mode = "QUATERNION"; e.empty_display_size = 0.04
     GRIP[sd] = e
 
-def build_harness():
-    """Waist harness (band, spreader bar, hook) skinned to the hips, sized on the avatar's waist in the rest pose."""
-    inv = arm.matrix_world.inverted()
-    hip = bones["Hips"].head_local
-    zw = hip.z + 0.07
-    pts = []
+def torso_ring(z, clear, n):
+    """Outline of the dressed torso at height z (rest pose), pushed out by clear: n points from the front (-Y), clockwise."""
+    inv = arm.matrix_world.inverted(); hip = bones["Hips"].head_local; q = []
     for o in bpy.data.objects:
-        if o.type == "MESH" and o.parent == arm and not o.name.startswith(("Harness",)):
-            M = inv @ o.matrix_world
-            for v in o.data.vertices:
-                q = M @ v.co
-                if abs(q.z - zw) < 0.025 and abs(q.x - hip.x) < 0.3: pts.append(q)
-    xs = [q.x for q in pts]; ys = [q.y for q in pts]
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    rx, ry = (max(xs) - min(xs)) / 2 + 0.014, (max(ys) - min(ys)) / 2 + 0.014
-    v, f = [], []
-    N = 32
-    for i in range(N):
-        a = 2 * math.pi * i / N; x, y = cx + rx * math.sin(a), cy - ry * math.cos(a)       # a = 0: front (-Y)
-        back = max(0.0, math.cos(a + math.pi)) ** 2                                          # taller at the back
-        v += [(x, y, zw - 0.055), (x, y, zw + 0.06 + 0.07 * back)]
-    for i in range(N): j = (i + 1) % N; f.append((2 * i, 2 * j, 2 * j + 1, 2 * i + 1))
-    front = cy - ry
-    # spreader bar across the front, and the hook
-    bar = [(cx - 0.11, front - 0.012, zw - 0.035), (cx + 0.11, front - 0.012, zw - 0.035)]
-    me = bpy.data.meshes.new("Harness"); me.from_pydata(v, [], f)
-    hm = mat("HarnessBand", (0.12, 0.16, 0.20, 1), 0.6); me.materials.append(hm)
-    ob = bpy.data.objects.new("Harness", me); sc.collection.objects.link(ob)
-    ob.matrix_world = arm.matrix_world.copy()
-    sol = ob.modifiers.new("t", "SOLIDIFY"); sol.thickness = 0.012
-    bpy.context.view_layer.update()
-    hk = mat("HarnessHook", (0.75, 0.76, 0.78, 1), 0.3, metal=0.9)
-    parts = [ob]
-    for nm, a_, b_, r_ in (("HarnessBar", Vector(bar[0]), Vector(bar[1]), 0.011),
-                           ("HarnessHookArm", Vector((cx, front - 0.012, zw - 0.035)), Vector((cx, front - 0.07, zw - 0.02)), 0.008),
-                           ("HarnessHookTip", Vector((cx, front - 0.07, zw - 0.02)), Vector((cx, front - 0.075, zw + 0.025)), 0.008)):
-        o = tube(nm, arm.matrix_world @ a_, arm.matrix_world @ b_, r_, hk); parts.append(o)
-    for o in parts:
+        if o.type != "MESH" or o.parent != arm or o.name.startswith(("Harness", "Vest")): continue
+        M = inv @ o.matrix_world; names = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            c = M @ v.co
+            if abs(c.z - z) > 0.03: continue
+            if sum(g.weight for g in v.groups if any(k in names.get(g.group, "") for k in ("Arm", "Hand"))) < 0.35: q.append((c.x, c.y))
+    q = np.array(q); cx, cy = hip.x, (q[:, 1].min() + q[:, 1].max()) / 2
+    an = np.arctan2(q[:, 0] - cx, -(q[:, 1] - cy)); r = np.hypot(q[:, 0] - cx, q[:, 1] - cy); out = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; d = np.abs((an - a + math.pi) % (2 * math.pi) - math.pi); near = d < 0.30
+        out.append(float(r[near].max()) if near.any() else np.nan)
+    out = np.array(out); bad = np.isnan(out)
+    if bad.any(): out[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), out[~bad], period=n)
+    out = (np.roll(out, 1) + np.roll(out, -1) + (out + out[::-1][np.arange(n) - 1]) / 1.0) / 4      # smooth, and even left to right
+    return cx, cy, out + clear
+
+def skin_spine(ob):
+    """Weights from the height only: the vest and the harness follow the hips and the spine, smoothly."""
+    chain = ["Hips", "Spine", "Spine1", "Spine2"]; zs = [(bones[c].head_local.z + bones[c].tail_local.z) / 2 for c in chain]
+    gs = [ob.vertex_groups.new(name=c) for c in chain]
+    for v in ob.data.vertices:
+        w = [max(0.0, 1 - abs(v.co.z - z) / 0.13) + 1e-4 for z in zs]
+        if v.co.z > zs[-1]: w = [0, 0, 0, 1]
+        if v.co.z < zs[0]: w = [1, 0, 0, 0]
+        for g_, x in zip(gs, w):
+            if x > 0: g_.add([v.index], x / sum(w), "REPLACE")
+    md = ob.modifiers.new("Armature", "ARMATURE"); md.object = arm
+    ob.matrix_world = arm.matrix_world.copy(); bpy.context.view_layer.update()
+    mw = ob.matrix_world.copy(); ob.parent = arm; ob.matrix_world = mw
+
+def ring_mesh(name, rows, mats, uv_of, face_mat=None, skip=None):
+    """Closed rings (all the same length) stacked into a sleeve; one more column so that the texture closes at the back."""
+    n = len(rows[0]); v = [p for r in rows for p in r]; f, fm_ = [], []
+    for i in range(len(rows) - 1):
+        for j in range(n - 1):
+            if skip and skip(i, j): continue
+            f.append((i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j)); fm_.append(face_mat(i, j) if face_mat else 0)
+    o = mesh_obj(name, v, f, mats, fm_); set_uv(o, [uv_of(k // n, k % n) for k in range(len(v))]); return o
+
+def build_vest():
+    """Impact vest over the wetsuit (Matthieu wears one on the photos): the trunk of his top, thickened by a centimetre of
+    foam, so that it fits the shoulders and moves with the same weights. Sleeveless, with a zip in front."""
+    top = max((o for o in bpy.data.objects if o.type == "MESH" and o.parent == arm and "_look_" in o.name),
+              key=lambda o: max((o.matrix_world @ v.co).z for v in o.data.vertices))
+    o = top.copy(); o.data = top.data.copy(); o.name = o.data.name = "Vest"; sc.collection.objects.link(o)
+    M = arm.matrix_world.inverted() @ o.matrix_world; names = {g.index: g.name for g in o.vertex_groups}
+    z0 = bones["Hips"].head_local.z + 0.15; hip = bones["Hips"].head_local
+    bm = bmesh.new(); bm.from_mesh(o.data); dl = bm.verts.layers.deform.active
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    w = lambda v, ks: sum(x for g, x in v[dl].items() if any(k in names.get(g, "") for k in ks))
+    out = [v for v in bm.verts if w(v, ("Arm", "Hand")) > 0.55 or w(v, ("Neck", "Head")) > 0.45 or (M @ v.co).z < z0]
+    bmesh.ops.delete(bm, geom=out, context="VERTS")
+    for _ in range(3):                                         # drop the specks, then even the cut edges
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if len(v.link_faces) < 2], context="VERTS")
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=1, use_grid_fill=True, smooth=0.6)
+    for _ in range(3): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for _ in range(14):                                        # even collar and armholes: along the edge only
+        mid = {v: sum((e.other_vert(v).co for e in v.link_edges if e.is_boundary), Vector()) / max(1, sum(e.is_boundary for e in v.link_edges)) for v in bm.verts if v.is_boundary}
+        for v, c_ in mid.items(): v.co = v.co.lerp(c_, 0.5)
+    bm.normal_update(); n_ = {v: v.normal.copy() for v in bm.verts}; sc_ = M.to_scale().x
+    for v in bm.verts: v.co += n_[v] * ((0.006 if v.is_boundary else 0.017) / sc_)
+    zs = [(M @ v.co).z for v in bm.verts]; za, zb = min(zs), max(zs); cy = sum((M @ v.co).y for v in bm.verts) / len(bm.verts)
+    while bm.loops.layers.uv: bm.loops.layers.uv.remove(bm.loops.layers.uv[0])
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        f.smooth = True; f.material_index = 0
+        us = [(math.atan2((M @ l.vert.co).x - hip.x, -((M @ l.vert.co).y - cy)) / (2 * math.pi) + 0.5) for l in f.loops]
+        if max(us) - min(us) > 0.5: us = [u + 1 if u < 0.5 else u for u in us]            # the seam at the back
+        for l, u in zip(f.loops, us): l[uv].uv = (u, ((M @ l.vert.co).z - za) / (zb - za))
+    bm.to_mesh(o.data); bm.free()
+    o.data.materials.clear(); o.data.materials.append(tex_mat("VestNeoprene", "vest_print.png", 0.66, "vest_normal.png"))
+    print("vest", len(o.data.vertices), "vertices, z", round(za, 3), round(zb, 3))
+
+def build_harness():
+    """Waist harness: a wide moulded belt, taller in the back, side panels, spreader bar and hook."""
+    hip = bones["Hips"].head_local; zw = hip.z + 0.09; n = 48
+    hts = (-0.075, -0.068, -0.02, 0.03, 0.068, 0.075); out = (0.004, 0.018, 0.022, 0.022, 0.018, 0.004); rows = []
+    for h_, c_ in zip(hts, out):
+        cx, cy, r = torso_ring(zw + h_ * 0.9, c_, n); r = np.append(r, r[0]); row = []
+        for j in range(n + 1):
+            a = 2 * math.pi * j / n + math.pi; rr = float(np.interp((a % (2 * math.pi)) / (2 * math.pi) * n, range(n + 1), r))
+            back = max(0.0, -math.cos(a)); row.append((cx + rr * math.sin(a), cy - rr * math.cos(a), zw + h_ * (0.85 + (0.55 if h_ > 0 else -0.15) * back ** 2)))
+        rows.append(row)
+    front = min(p[1] for p in rows[2])
+    hm = mat("HarnessBand", (0.010, 0.013, 0.022, 1), 0.72); hp = mat("HarnessPanel", (0.008, 0.16, 0.19, 1), 0.6)
+    side = lambda i, j: 1 if 1 <= i <= 3 and 0.58 < abs(math.sin(2 * math.pi * (j + .5) / n)) < 0.90 and math.cos(2 * math.pi * (j + .5) / n) < 0 else 0
+    o = ring_mesh("Harness", rows, [hm, hp], lambda i, j: (j / n, i / 5), face_mat=side); skin_spine(o)
+    hk = mat("HarnessHook", (0.75, 0.76, 0.78, 1), 0.28, metal=0.9)
+    y_, z_ = front - 0.012, zw - 0.018
+    for nm, a_, b_, r_ in (("HarnessBar", (cx - 0.105, y_ + 0.012, z_), (cx + 0.105, y_ + 0.012, z_), 0.010),
+                           ("HarnessPlateL", (cx - 0.105, y_ + 0.012, z_ - 0.028), (cx - 0.105, y_ + 0.012, z_ + 0.028), 0.009),
+                           ("HarnessPlateR", (cx + 0.105, y_ + 0.012, z_ - 0.028), (cx + 0.105, y_ + 0.012, z_ + 0.028), 0.009),
+                           ("HarnessHookArm", (cx, y_, z_), (cx, y_ - 0.055, z_ + 0.006), 0.008),
+                           ("HarnessHookTip", (cx, y_ - 0.055, z_ + 0.006), (cx, y_ - 0.058, z_ + 0.052), 0.008)):
+        o = tube(nm, arm.matrix_world @ Vector(a_), arm.matrix_world @ Vector(b_), r_, hk)
         bpy.context.view_layer.update()
         mw = o.matrix_world.copy(); o.parent = arm; o.matrix_world = mw
         vg = o.vertex_groups.new(name="Hips"); vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
@@ -224,27 +289,18 @@ def build_harness():
     hook = bpy.data.objects.new("HarnessHook", None); sc.collection.objects.link(hook)
     hook.parent = arm; hook.parent_type = "BONE"; hook.parent_bone = "Hips"
     bpy.context.view_layer.update()
-    hook.matrix_world = arm.matrix_world @ Matrix.Translation(Vector((cx, front - 0.075, zw + 0.02)))
-    print("harness: waist", round(2 * rx, 3), "x", round(2 * ry, 3), "at z", round(zw, 3))
+    hook.matrix_world = arm.matrix_world @ Matrix.Translation(Vector((cx, y_ - 0.045, z_ + 0.012)))
+    print("harness at z", round(zw, 3))
+if globals().get("HARNESS"): build_vest()
 if globals().get("HARNESS"): build_harness()
 
-def close_fingers(open_=()):
-    for sd in ("Left", "Right"):
-        k_ = 0.15 if sd in open_ else 1.0          # a released hand stays relaxed, slightly curled
-        for fg, angs in (("Index", (70, 80, 45)), ("Middle", (72, 82, 45)), ("Ring", (74, 84, 45)), ("Pinky", (76, 86, 45)), ("Thumb", (18, 30, 25))):
-            for i, a_ in enumerate(angs, 1):
-                bn = f"{sd}Hand{fg}{i}"
-                if bn not in pb: continue
-                P_ = (bones[bn].matrix_local.to_3x3().inverted() @ Vector((0, 0, -1))).normalized()
-                ax = Vector((0, 1, 0)).cross(P_)
-                if ax.length < 1e-4: continue
-                pb[bn].rotation_mode = "QUATERNION"; pb[bn].rotation_quaternion = Quaternion(ax.normalized(), math.radians(a_ * k_))
+exec(open(f"{WS}/hand_grip.py").read())           # close_fingers(), bar_in_hand(), forearm_dir()
 
 # root group: board parts + rig
 root = bpy.data.objects.new("Windsurfer", None); sc.collection.objects.link(root)
 for o in list(sc.objects):
     if o.parent is None and o is not root and not o.name.startswith("IK_") and o.type in ("MESH", "EMPTY"):
-        if o.name.startswith(("Board", "DeckPad", "Fin", "Strap", "Rig", "Foil")): o.parent = root
+        if o.name.startswith(("Board", "DeckPad", "Fin", "Strap", "Rig", "Foil", "Tendon")) and o.parent is None: o.parent = root
 arm.parent = root   # the rider rides with the board (transforms set through matrix_world)
 
 # ---------------------------------------------------------------- key poses
@@ -259,7 +315,7 @@ def mirror(p, sheet_turns=0, yaw_turns=None):
     q = dict(p)
     if "rigpos" in p: q["rigpos"] = mx(p["rigpos"])
     q.update(heel=-p["heel"], rlean=-p["rlean"], sheet=-p["sheet"] + 360 * sheet_turns, flip=1 - p["flip"],
-             hips=mx(p["hips"]), yaw=-p["yaw"] + 360 * yt, neck=-p["neck"], head=-p["head"],
+             hips=mx(p["hips"]), yaw=-p["yaw"] + 360 * yt, neck=-p["neck"], head=-p["head"], twist=-p.get("twist", 0.0),
              LF=mx(p["RF"]), RF=mx(p["LF"]), LH=mh(p["RH"]), RH=mh(p["LH"]),
              pLL=mx(p["pRL"]), pRL=mx(p["pLL"]), pLA=mx(p["pRA"]), pRA=mx(p["pLA"]), LFa=-p["RFa"], RFa=-p["LFa"])
     return q
@@ -275,7 +331,7 @@ def hand_pos(h, RW):
     return RW @ grip_local(h)[0]
 
 def grip(h, RW, sd, shoulder):
-    """Wrist target and hand orientation (world): on a bar (wishbone, wing handle: overhand, palm on top) or a pole (mast: thumb up)."""
+    """Wrist target and hand orientation (world): on a bar (wishbone, wing handle: overhand) or a pole (mast: thumb up)."""
     p = hand_pos(h, RW)
     if h[0] == "free":                            # released hand: arm stretched out, palm down
         F = (p - shoulder).normalized(); Pw = Vector((0, 0, -1)); Pw = (Pw - F * Pw.dot(F)).normalized()
@@ -299,7 +355,16 @@ def grip(h, RW, sd, shoulder):
         score = F.dot((p - shoulder).normalized()) if kind == "bar" else thumb.z
         if best is None or score > best[0]: best = (score, F, Pw, M)
     _, F, Pw, M = best
-    wrist = p - F * (0.07 if kind == "bar" else 0.05) - Pw * 0.03
+    # the hand turns round the tube into line with the forearm: a straight wrist, hanging from the hooked fingers
+    hold = bar_in_hand(sd, 0.0 if kind == "bar" else 0.012); base = M; wrist = p - M @ hold
+    for _ in range(4):
+        d = forearm_dir(sd, shoulder, wrist); d = d - T_ * d.dot(T_)
+        if d.length < 0.15: break
+        a_ = math.atan2(T_.dot(F.cross(d)), F.dot(d))
+        M = Matrix.Rotation(0.88 * min(1.9, max(-1.9, a_)), 3, T_) @ base
+        # and a little askew on the tube, when the arm comes in at an angle
+        y_, n_ = M @ Vector((0, 1, 0)), M @ HAND[sd]["palm"]; d = forearm_dir(sd, shoulder, wrist); d = (d - n_ * d.dot(n_)).normalized()
+        M = Matrix.Rotation(min(0.32, max(-0.32, 0.6 * math.atan2(n_.dot(y_.cross(d)), y_.dot(d)))), 3, n_) @ M; wrist = p - M @ hold
     return wrist, M.to_quaternion()
 
 def smooth(w): return w * w * (3 - 2 * w)
@@ -310,6 +375,7 @@ def apply_pose(a, b, w, extra=None):
     """Pose between keys a and b (w in 0..1, already eased). extra: per-frame additions (chop, sway)."""
     e = extra or {}
     g = lambda k: lerp(a[k], b[k], w) + e.get(k, 0.0)
+    gs = lambda k: lerp(a.get(k, 0.0), b.get(k, 0.0), w) + e.get(k, 0.0)            # optional channels
     root.rotation_euler = Euler((math.radians(g("pitch")), math.radians(g("heel")), math.radians(g("spin")))); root.location = (0, 0, g("heave"))
     # spins (freestyle): the board turns under the rig, which keeps its orientation to the wind
     rig.matrix_basis = Matrix.Translation(MAST_FOOT) @ Matrix.Rotation(-math.radians(g("spin")), 4, "Z") @ Matrix.Translation(-MAST_FOOT) @ \
@@ -325,10 +391,16 @@ def apply_pose(a, b, w, extra=None):
         T[tk].location = BW @ (p + Vector((0, 0, lift)))
     hp = Vector(lerpv(a["hips"], b["hips"], w)) + Vector(e.get("hips", (0, 0, 0)))
     hips = BW @ hp
+    # the back is not a plank: curl (+ = chest towards the boom) and twist spread over the three spine joints
+    for bn, k_ in (("Spine", 0.30), ("Spine1", 0.35), ("Spine2", 0.35)):
+        p_ = pb[bn]; p_.rotation_mode = "XYZ"
+        p_.rotation_euler = Euler((math.radians(gs("curl") * k_), math.radians(gs("twist") * k_), 0))
+    place_rider(g("yaw") + g("spin"), g("blean"), hips); bpy.context.view_layer.update()
     # hand targets first (they are on the gear, not on the rider)
     def hand_targets():
-        RW = rig.matrix_world; shoulder = hips + Vector((0, 0, 0.45))
+        RW = rig.matrix_world
         for hk, sd in (("LH", "Left"), ("RH", "Right")):
+            shoulder = arm.matrix_world @ pb[sd + "Arm"].head
             pa_, qa = grip(a[hk], RW, sd, shoulder); pb2, qb = grip(b[hk], RW, sd, shoulder)
             T[sd + "Hand"].location = pa_.lerp(pb2, w)
             HR[sd].rotation_mode = "QUATERNION"; HR[sd].rotation_quaternion = qa.slerp(qb, w)
@@ -338,7 +410,7 @@ def apply_pose(a, b, w, extra=None):
     held = [sd for hk, sd in (("LH", "Left"), ("RH", "Right")) if a[hk][0] != "free" and b[hk][0] != "free"]
     for _ in range(6):
         place_rider(g("yaw") + g("spin"), g("blean"), hips)
-        bpy.context.view_layer.update()
+        bpy.context.view_layer.update(); hand_targets()
         worst, pull = 0.0, Vector()
         for sd in held:
             sh = arm.matrix_world @ pb[sd + "Arm"].head
@@ -349,6 +421,28 @@ def apply_pose(a, b, w, extra=None):
         hips = hips + pull * worst * (1 - RIG_GIVE)
         give_rig(BW.inverted().to_3x3() @ (-pull * worst * RIG_GIVE))
         bpy.context.view_layer.update(); hand_targets()
+    # the feet come first: when hands and feet pull him apart (a spin, a step round the mast), the body stays within reach of
+    # the planted feet and the hand slides along the boom towards the mast
+    planted = [(sd, T[sd + "Foot"].location) for fk_, sd in (("LF", "Left"), ("RF", "Right")) if a[fk_][2] < 0.4 and b[fk_][2] < 0.4]
+    off = hips - BW @ hp; far = off.length
+    if far > 0.12: hips = BW @ hp + off / far * (0.12 + 0.16 * math.tanh((far - 0.12) / 0.16))      # never dragged far from the pose
+    for _ in range(14):
+        place_rider(g("yaw") + g("spin"), g("blean"), hips); bpy.context.view_layer.update(); over = 0.0
+        for sd, ft in planted:
+            d = ft - arm.matrix_world @ pb[sd + "UpLeg"].head; o_ = d.length - LEG[sd] * 0.985
+            if o_ > 0.001: hips = hips + d.normalized() * o_ * 0.8; over = max(over, o_)
+        if over <= 0.002: break
+    hand_targets()
+    for sd in held:
+        sh = arm.matrix_world @ pb[sd + "Arm"].head; p0, q0 = T[sd + "Hand"].location.copy(), HR[sd].rotation_quaternion.copy(); lim = REACH[sd] * 0.985
+        if (p0 - sh).length <= lim: continue
+        pm, qm = grip(("mast", 1.22 if sd == "Left" else 1.04), rig.matrix_world, sd, sh)
+        # first point of the slide within reach, else the nearest one (both move smoothly from frame to frame)
+        e_, f_ = pm - p0, p0 - sh; A_, B_, C_ = e_.dot(e_), f_.dot(e_), f_.dot(f_) - lim * lim
+        near_ = min(1.0, max(0.0, -B_ / A_)) if A_ > 1e-9 else 0.0; disc = B_ * B_ - A_ * C_
+        hi = min(near_, max(0.0, (-B_ - math.sqrt(disc)) / A_)) if disc > 0 and A_ > 1e-9 else near_
+        p1 = p0.lerp(pm, hi); d = p1 - sh                          # still too far: he lets go for a moment, arm stretched to it
+        T[sd + "Hand"].location = sh + d * min(1.0, lim / d.length); HR[sd].rotation_quaternion = q0.slerp(qm, hi)
     for sd in ("Left", "Right"):
         bpy.context.view_layer.update()
         GRIP[sd].matrix_world = Matrix.LocRotScale(T[sd + "Hand"].location, HR[sd].rotation_quaternion, None)
@@ -361,7 +455,7 @@ def apply_pose(a, b, w, extra=None):
     kb = sail.data.shape_keys.key_blocks
     kb["flutter"].value = g("flutter"); kb["flip"].value = min(1, max(0, g("flip")))
     for bn, k in (("Neck", "neck"), ("Head", "head")):
-        p_ = pb[bn]; p_.rotation_mode = "XYZ"; p_.rotation_euler = Euler((0, math.radians(g(k)), 0))
+        p_ = pb[bn]; p_.rotation_mode = "XYZ"; p_.rotation_euler = Euler((math.radians(gs("nod") * 0.5), math.radians(g(k)), 0))
 
 NUMERIC = lambda v: isinstance(v, (int, float)) or (isinstance(v, tuple) and all(isinstance(x, (int, float)) for x in v))
 def spline(p0, p1, p2, p3, u, t0, t1, t2, t3):
@@ -420,7 +514,7 @@ for name, n, fn in CLIPS:
         for o in (*GRIP.values(), *FEET.values()): o.keyframe_insert("location", frame=f); o.keyframe_insert("rotation_quaternion", frame=f)
         for o in FROT.values(): o.keyframe_insert("rotation_quaternion", frame=f)
         for kn in ("flutter", "flip"): sk.key_blocks[kn].keyframe_insert("value", frame=f)
-        for bn in ("Neck", "Head"): pb[bn].keyframe_insert("rotation_euler", frame=f)
+        for bn in ("Neck", "Head", "Spine", "Spine1", "Spine2"): pb[bn].keyframe_insert("rotation_euler", frame=f)
     bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="SELECT")
     bpy.ops.nla.bake(frame_start=1, frame_end=n, step=1, only_selected=True, visual_keying=True, clear_constraints=False,
                      use_current_action=True, bake_types={"POSE"})

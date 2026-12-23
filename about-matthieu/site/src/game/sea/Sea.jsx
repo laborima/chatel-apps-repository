@@ -19,9 +19,9 @@ const HULL = [1.2, 0.37];
 const DEFINES = { FBM_OCTAVES: 4, RIPPLES: 6, TRAIL_SEGMENTS: TRAIL - 1 };
 // ocearo-ui "day" theme
 export const PALETTE = { sea: '#134868', seaScatter: '#2b97a3', seaFoam: '#f3f7f9', skyZenith: '#4f86b8', skyHorizon: '#dbe6ed' };
-/** Dusk, for the about page: near-black sky, a blue glow on the horizon, a low sun laying a path on the water. */
-export const DUSK = { sea: '#03141f', seaScatter: '#0a5468', seaFoam: '#a9dcec', skyZenith: '#02060b', skyHorizon: '#0f3a52',
-    sun: [0.62, 0.78, 0.09], sunI: 0.75 };
+/** Evening session, for the about page: the game's sea an hour before sunset, deep enough for white text to read over it. */
+export const EVENING = { sea: '#0a3146', seaScatter: '#1d7a86', seaFoam: '#fdeee0', skyZenith: '#1b4a68', skyHorizon: '#e9b48f',
+    sun: [-0.72, 0.42, 0.20], sunI: 0.85 };
 
 const common = `
     uniform float uTime;
@@ -191,6 +191,17 @@ const seaFragment = `
         float grain = fbm(vSea * 1.3 + vec2(0.0, uTime * 0.2));
         float band = (1.0 - smoothstep(width * 0.35, width, best)) * exp(-age / 22.0);
         band *= 0.45 + 0.75 * grain;
+        if (uHug < 0.5) {
+            // A planing board: a narrow bubbling groove behind the fin that opens, tears into lace and dies out
+            float w = 0.15 + 1.05 * (1.0 - exp(-age * 0.75));
+            float edge = best / w + (fbm(vSea * 2.1) - 0.5) * 0.9;
+            float lace = smoothstep(0.40, 0.66, fbm(vSea * 5.5) * 0.65 + fbm(vSea * 1.9 + 7.0) * 0.45);
+            float fresh = exp(-age * 2.4);
+            float lip = smoothstep(0.35, 0.85, edge) * (1.0 - smoothstep(0.85, 1.15, edge));
+            band = (1.0 - smoothstep(0.55, 1.15, edge)) * mix(lace * 0.75, 0.30 + 0.70 * lace, fresh) + lip * lace * 0.5;
+            band *= exp(-age / 4.5);
+            moving *= smoothstep(1.5, 5.0, uSpeed);
+        }
 
         // Boat frame: x ahead, y to port
         vec2 side = vec2(-uBow.y, uBow.x);
@@ -199,11 +210,11 @@ const seaFragment = `
         float behind = -ahead - uHull.x * 0.6;
         float arms = 0.0;
         if (behind > 0.0) {
-            float off = abs(abs(lat) - uHull.y * 0.7 - behind * 0.354);
+            float off = abs(abs(lat) - uHull.y * mix(0.15, 0.7, uHug) - behind * mix(0.20, 0.354, uHug));
             float w = 0.2 + behind * 0.02;
             arms = (1.0 - smoothstep(0.0, w, off)) * exp(-behind / (10.0 + uSpeed * 5.0));
             // Broken, lacy foam rather than a painted line
-            arms *= smoothstep(0.42, 0.75, fbm(vSea * 2.4 - vec2(uTime * 0.3))) * 0.7;
+            arms *= smoothstep(0.42, 0.75, fbm(vSea * 2.4 - vec2(uTime * 0.3))) * 0.7 * smoothstep(0.0, 1.8, behind);
         }
         // Bow wave and the water pushed along the topsides
         float e = length(vec2(ahead / uHull.x, lat / uHull.y));
@@ -268,6 +279,9 @@ const seaFragment = `
         vec3 hv = normalize(uSunDir + v);
         float nh = max(dot(n, hv), 0.0);
         float spec = pow(nh, 900.0) * 1.5 + pow(nh, 90.0) * 0.1;
+        // near the camera the glint is made of sparkles on the ripples, not of one bright pool
+        float close = 1.0 - smoothstep(10.0, 60.0, vDist);
+        if (close > 0.0 && spec > 0.01) spec *= mix(1.0, 1.25 * smoothstep(0.50, 0.68, fbm(vSea * 9.0 + vec2(uTime * 0.9, -uTime * 0.7))), close);
         color += uSunI * step(0.0, uSunDir.z) * spec * vec3(1.0, 0.95, 0.86);
         color = color / (1.0 + max(color - 0.85, 0.0) * 0.8);       // soft shoulder: glints, not flat white patches
 
@@ -279,6 +293,9 @@ const seaFragment = `
         float lace = fbm(vSea * 2.3 + vec2(uTime * 0.15, -uTime * 0.05));
         float caps = crest * smoothstep(0.58, 0.95, grain * 0.5 + lace * 0.7 + crest * 0.15) * uWind * 0.6;
         caps += smoothstep(0.66, 0.9, streak) * 0.18 * uWind * uWind * (1.0 - smoothstep(60.0, 250.0, vDist));
+        // close to the camera a patch of foam breaks up into bubbles and holes instead of a blur
+        float near = 1.0 - smoothstep(8.0, 45.0, vDist);
+        if (near > 0.0 && caps > 0.01) caps *= mix(1.0, 0.30 + 1.0 * smoothstep(0.36, 0.62, fbm(vSea * 7.0) * 0.7 + lace * 0.4), near);
         float foam = clamp(caps * (1.0 - smoothstep(300.0, 900.0, vDist)) + wakeFoam(vPos.xy), 0.0, 0.88);
         vec3 foamLit = uFoamColor * (0.82 + 0.18 * diffuse * uSunI);
         color = mix(color, foamLit, foam);

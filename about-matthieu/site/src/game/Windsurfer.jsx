@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
 import { makeArmIK } from './armIK';
+import { makeBodyLayer } from './bodyLayer';
 import { PUMP_DUR } from './physics';
 
 /** Set a clip's weight; a clip at zero is disabled, so the mixer does not interpolate its ~300 tracks for nothing. */
@@ -51,6 +52,8 @@ const Windsurfer = ({ state, url = MODEL_URL }) => {
     const cuts = useMemo(() => Object.fromEntries(animations.map((c) => [c.name, findCuts(c)])), [animations]);
     // hands locked on the gear after the clips are blended (see armIK.js)
     const armIK = useMemo(() => makeArmIK(scene), [scene]);
+    // knees, back, head, rig and sail answering the chop, the gusts and the turns (see bodyLayer.js)
+    const body = useMemo(() => makeBodyLayer(scene), [scene]);
     // harness lines: from the two anchors on the wishbone to the hook on the rider's harness, or hanging when unhooked
     const harness = useMemo(() => {
         const hook = scene.getObjectByName('HarnessHook'), a = scene.getObjectByName('LineFwd'), b = scene.getObjectByName('LineAft');
@@ -74,7 +77,13 @@ const Windsurfer = ({ state, url = MODEL_URL }) => {
             if (!o.isMesh) return;
             o.castShadow = true; o.frustumCulled = false;
             const mats = Array.isArray(o.material) ? o.material : [o.material];
-            mats.forEach((m) => { if (m.name.startsWith('Sail')) { m.side = THREE.DoubleSide; m.depthWrite = !m.transparent; } });
+            mats.forEach((m) => { 
+                if (m.map) m.map.anisotropy = 8;
+                if (!m.name.startsWith('Sail')) return;
+                m.side = THREE.DoubleSide; m.depthWrite = !m.transparent;
+                // film lets the sky through: without this the side away from the sun is black
+                if (m.map) { m.emissive.set('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0.34; m.needsUpdate = true; }
+            });
         });
         return () => Object.values(actions).forEach((a) => a?.stop());
     }, [actions, scene]);
@@ -99,8 +108,10 @@ const Windsurfer = ({ state, url = MODEL_URL }) => {
             a.time = skipCuts(u * a.getClip().duration, cuts[clipName] || []);
             const fade = Math.min(1, u / 0.08);                       // short blend in from the current Ride frame
             weigh(a, fade);
-            POSES.forEach((n) => { w[n] = 0; });
-            weigh(actions.Ride, 1 - fade);
+            // the held poses fade out with Ride (a carve left at its last weight would pull the hands off the boom)
+            const held = Math.min(1, POSES.reduce((t, n) => t + w[n], 0));
+            POSES.forEach((n) => { weigh(actions[n], w[n] * (1 - fade) / Math.max(1, held)); if (fade >= 1) w[n] = 0; });
+            weigh(actions.Ride, (1 - fade) * (1 - held));
         } else {
             const air = s.mode === 'air';
             const bearAway = s.planing && s.turn * -side > 0.4;   // carving the leeward rail
@@ -142,7 +153,10 @@ const Windsurfer = ({ state, url = MODEL_URL }) => {
         if (window.__ride) window.__ride.anim = { w: { ...w }, ride: actions.Ride.time, man: clipName || null };    // headless checks (?test)
         // hands and feet on the gear in every state (it used to stop whenever "Ride" weighed nothing: in the air and during
         // manoeuvres, and to snap back on at the landing); from the second frame, once the clips have posed the rider
-        if (posed.current) armIK(1);
+        if (posed.current) {
+            const ride = clipName && actions[clipName] ? 0 : 1 - Math.min(1, POSES.reduce((t, n) => t + (n === 'Carve' ? 0 : w[n]), 0));
+            body?.(s, side, ride, Math.min(dt, 0.05)); armIK(1);
+        }
         posed.current = true;
         if (harness) {
             // hooked in when planing on a reach; unhooked in the air, in manoeuvres, after a fall or slow

@@ -6,6 +6,7 @@ import Sea from './sea/Sea';
 import Windsurfer, { MODEL_URL } from './Windsurfer';
 import Course from './Course';
 import Spray from './Spray';
+import Lights from './Lights';
 import { createAudio } from './audio';
 import { MODES, COURSE, CHALLENGES, newSession, updateSession, loadSave, storeSave, toward, fmtTime } from './session';
 import { createDemo } from './demo';
@@ -111,6 +112,7 @@ const Rig = ({ state, input, view, onTick, game }) => {
         const w = seaParams(s); target.current.y = Math.max(target.current.y, w.swellAmp + w.amp * 0.5 + 1.0);
         camera.position.lerp(target.current, Math.min(1, dt * (view.current.active ? 12 : 2)));
         camera.lookAt(look.current);
+        if (TEST && window.__cam) { const c = window.__cam; camera.position.set(...c.pos); camera.lookAt(...c.look); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } }   // headless close-ups
         acc.current += dt;
         if (acc.current > 0.1) {
             acc.current = 0; const sess = game.current.session;
@@ -489,8 +491,7 @@ const WindsurfGame = ({ onExit, modelUrl, modelUrls }) => {
             <Canvas frameloop={TEST ? 'never' : 'always'} camera={{ position: [-4.5, 2.6, 7.5], fov: 45, near: 0.1, far: 6000 }} dpr={dpr} gl={{ antialias: dpr < 1.3, powerPreference: 'high-performance' }}>
                 <PerformanceMonitor flipflops={4} onDecline={() => setDpr((d) => Math.max(0.6, +(d - 0.2).toFixed(2)))}
                                     onIncline={() => setDpr((d) => Math.min(maxDpr, +(d + 0.2).toFixed(2)))} onFallback={() => setDpr(0.75)} />
-                <hemisphereLight args={['#dbe6ed', '#134868', 0.9]} />
-                <directionalLight position={[3, 6, 4]} intensity={2.2} />
+                <Lights state={state} />
                 <Suspense fallback={null}>
                     <Sea state={state} y={0} hull={false} />
                     <Windsurfer key={craft} state={state} url={urls[craft]} />

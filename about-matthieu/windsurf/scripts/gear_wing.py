@@ -122,11 +122,12 @@ ss = np.linspace(-1, 1, 41)
 tube_along("WingLE", [le_pt(s) + Vector((0.02, 0.0, 0)) for s in ss], [0.085 * (1 - 0.6 * s * s) + 0.015 for s in ss], M_TUBE)
 tube_along("WingStrut", [Vector((0.02, -0.02 - 1.30 * float(t), 0)) for t in np.linspace(0, 1, 12)], [0.055 - 0.03 * t for t in np.linspace(0, 1, 12)], M_TUBE)
 HANDLES = (0.35, 0.95)                                 # positions along the strut (m from the leading edge)
+BAR_R = 0.017                                    # what the hands close on
 def handle_pt(t, side): return Vector((side * 0.075, -t, 0.0))
 for side in (-1,):
     for t0 in HANDLES:
         a_, b_ = handle_pt(t0 - 0.09, side), handle_pt(t0 + 0.09, side)
-        tube_along("WingHandle", [a_.lerp(b_, k) for k in np.linspace(0, 1, 6)], [0.017] * 6, M_HANDLE)
+        tube_along("WingHandle", [a_.lerp(b_, k) for k in np.linspace(0, 1, 6)], [BAR_R] * 6, M_HANDLE)
         for e in (a_, b_): tube_along("WingHandleTab", [e, Vector((0.02, e.y, 0))], [0.008, 0.008], M_HANDLE)
 # everything in one mesh, so the shape keys (flip to the other tack, flutter) move the tubes and handles too
 bpy.ops.object.select_all(action="DESELECT")

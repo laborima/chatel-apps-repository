@@ -20,6 +20,21 @@ step from key to key, lifting heel first. When a grip is out of reach, the gear 
 is held freely, the windsurf rig is pulled to windward) and the body moves the rest of the way. Each model also has a
 `Pump` clip (one stroke), scrubbed by the game while pumping.
 
+Without the avatar file, the rider can be taken back from the published model (already shaped and dressed):
+
+```bash
+blender -b --python scripts/avatar_from_model.py -- ../site/public/models/windsurfer.glb rider.glb
+SHAPED=1 AVATAR_GLB=rider.glb blender -b --python scripts/windsurf_build.py -- out/windsurfer.glb
+```
+
+On the windsurfer, the back foot and the front foot are solved first: they stay on the deck, the hips and then the hands on
+the boom give way. The sail has four shape keys (`power`, `flutter`, `flutter2`, `flip`); the game drives them, with the
+knees, back and head, from the wind and the turns in `site/src/game/bodyLayer.js`.
+
+Hands (`scripts/hand_grip.py`): the tube always sits at the root of the fingers, each phalanx turns until it touches it, the
+thumb goes underneath, and the hand turns round the tube into line with the forearm. The game rolls the forearm with the
+hand (`site/src/game/armIK.js`). `scripts/suit_fit.py` joins the short-sleeved top to the arm: one sleeve down to the wrist.
+
 Pose knobs (environment): `HZ` hip height above the deck (0.88 m), `HX` hip offset to windward, `POLE_LEG`, `POLE_ARM`.
 The paths in the scripts point to the working directories used to build it; adjust them for another machine.
 
@@ -27,6 +42,8 @@ Other generated assets:
 
 - `scripts/sail_print.py` (Python + Pillow) paints `textures/sail_print.png`, the sail body in the E_Pace 2025 look (C20 colours,
   no logos), mapped on the sail's (u, v) coordinates by `gear_windsurf.py`. Run it before the build when the design changes.
+- `scripts/board_print.py` (Python + Pillow) paints the board, its pads and the impact vest (`textures/board_print.png`,
+  `pad_print.png`, `vest_print.png`, `vest_normal.png`). No lettering: the model is mirrored on the other tack.
 - `scripts/head_build.py` (Blender, same avatar and build) exports `site/public/models/head.glb`: Matthieu's head and
   shoulders in a wetsuit collar, the pilot in the Tintin sharks' cockpit:
   `AVATAR_GLB=avatar.glb blender -b --python scripts/head_build.py -- head.glb`

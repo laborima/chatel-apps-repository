@@ -5,9 +5,12 @@ def P(**kw):
                 LF=(-0.22, -0.47, D(-0.47) + 0.06), RF=(-0.20, -0.95, D(-0.95) + 0.06),
                 LH=("boom", 0.15, -1), RH=("boom", 0.45, -1),
                 pLL=(0.9, 0.35, -0.2), pRL=(0.9, -0.2, -0.2), pLA=(-0.15, 0.6, -0.5), pRA=(-0.15, -0.6, -0.5),   # elbows down and out
-                neck=25.0, head=30.0, LFa=35.0, RFa=0.0)
+                neck=25.0, head=30.0, LFa=35.0, RFa=0.0, curl=8.0, twist=0.0, nod=0.0)
     base.update(kw); return base
-RIDE0 = P(pitch=1.2 * 0.337, heave=0.012 * 0.337)
+# hooked in, as on the photos: sitting in the harness, hips low and out over the water, front leg long, back knee bent,
+# arms long, chest open towards the bow, eyes ahead
+RIDE0 = P(pitch=1.2 * 0.337, heave=0.012 * 0.337, hips=(-0.95, -0.71, 0.70), blean=-34.0, curl=12.0, twist=14.0, rlean=-3.0,
+          LH=("boom", 0.20, -1), RH=("boom", 0.50, -1), neck=20.0, head=34.0, nod=-6.0)
 
 def ride_frame(f, n):
     t = (f - 1) / n

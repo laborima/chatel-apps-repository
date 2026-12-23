@@ -49,8 +49,10 @@ export const tr = (fr, en, pt) => (lang === 'fr' ? fr : lang === 'pt' && pt !== 
 
 /** A field of a data object in the current language: field(p, 'text') reads p.text_en / p.text_pt when there is one
  *  (Portuguese falls back to English, then French). */
+/** French double punctuation keeps its space, but never starts a line. */
+const nb = (v) => (typeof v === 'string' ? v.replace(/ ([:;!?»])/g, '\u00a0$1') : v);
 export const field = (o, k) => {
-    if (lang === 'fr') return o?.[k];
+    if (lang === 'fr') return nb(o?.[k]);
     if (lang === 'pt' && o?.[`${k}_pt`] != null) return o[`${k}_pt`];
     return o?.[`${k}_en`] ?? o?.[k];
 };

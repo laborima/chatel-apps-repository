@@ -24,7 +24,7 @@ The game opens at `#windsurf`. Keys: ← / → (or Q / D) to bear away and head 
 
 ## The windsurfer model
 
-One glTF (`windsurfer.glb`, ~10 MB), real-world metres, bow towards −Z, Y up, a single looping animation
+One glTF (`windsurfer.glb`, ~5 MB), real-world metres, bow towards −Z, Y up, a single looping animation
 **`Ride`** (board heave and heel, rig sway, sail leech flutter, the rider's knees absorbing the chop).
 Root node: `Windsurfer`. The rider stands on the port rail (wind from port); mirror the model on
 starboard tack. It is built for a later drop-in replacement of the Windsurf model in Ocearo UI.

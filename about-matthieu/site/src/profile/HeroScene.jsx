@@ -1,25 +1,36 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import Sea, { DUSK } from '../game/sea/Sea';
+import Sea, { EVENING } from '../game/sea/Sea';
 import Windsurfer from '../game/Windsurfer';
 import Spray from '../game/Spray';
+import Lights from '../game/Lights';
 import { initialState, step } from '../game/physics';
 
-/** Sails on by itself: a planing beam reach on the swell, the camera drifting slowly round the rider. */
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Sails on by itself: a planing beam reach on the swell, seen from windward so that he is never behind his sail. */
 const Drift = ({ state, still }) => {
-    const { camera } = useThree(); const look = useRef(new THREE.Vector3());
+    const { camera } = useThree(); const look = useRef(new THREE.Vector3()); const right = useRef(new THREE.Vector3()); const t = useRef(0);
     useFrame((st, delta) => {
         const dt = Math.min(delta, 0.05); const s = state.current;
-        step(s, {}, dt);
-        const wide = st.size.width > 760, aspect = st.size.width / Math.max(1, st.size.height);
-        // phone (portrait): far enough for the whole rig (4.4 m mast) to fit the narrow width, centred
-        const a = still ? 0.9 : 0.9 + st.clock.elapsedTime * 0.045, r = wide ? 10.5 : Math.min(34, 13 / Math.max(0.3, aspect));
-        camera.position.set(Math.sin(a) * r, 2.1 + s.z * 0.5, Math.cos(a) * r - 1.5);
-        // wide screens: the rider in the right third (the copy sits on the left), so aim a little to his left
-        const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
-        look.current.set(0, 1.5 + s.z * 0.6, wide ? -1.0 : -0.2).addScaledVector(right, wide ? -4.6 : 0);
-        if (!wide) look.current.y -= r * 0.2;                           // phone: rider in the top third, above the copy
+        if (!still || t.current < 3) step(s, {}, dt);
+        t.current += dt;
+        const { width, height } = st.size, aspect = width / Math.max(1, height), wide = aspect > 1.05;
+        // a slow swing between his bow and his beam
+        const a = -1.92 + (still ? 0 : 0.34 * Math.sin(t.current * 0.09));
+        // the whole rig (4.6 m) stays in frame: distance from the tighter side of the picture
+        const half = Math.tan((camera.fov * Math.PI) / 360);
+        // portrait: the rig fills the gap between the navigation bar and the copy, whatever the language or the phone
+        const copy = st.gl.domElement.closest('.about-hero')?.querySelector('.hero-copy');
+        const top = 84 / height, bottom = Math.max(top + 0.18, ((copy?.offsetTop ?? height * 0.42) - 14) / height), RIG = width > 600 ? 5.9 : 5.1;
+        const view = wide ? 0 : Math.max(RIG / (bottom - top), 4.6 / aspect);   // metres over the height of the picture
+        const r = wide ? Math.max(5.9 / (2 * half * (height < 520 ? 0.7 : 0.86)), 5.6 / (half * aspect)) : view / (2 * half);
+        camera.position.set(Math.sin(a) * r, 1.5 + r * 0.045 + s.z * 0.5, Math.cos(a) * r);
+        right.current.set(0, 0, 0).sub(camera.position).setY(0).normalize().cross(UP).normalize();
+        // wide: rider in the right-hand third, the copy on the left
+        look.current.set(0, wide ? 2.5 : (bottom - 0.5) * view - 0.25, 0).addScaledVector(right.current, wide ? -r * half * aspect * 0.44 : 0.15);
+        look.current.y += s.z * 0.5;
         camera.lookAt(look.current);
         if (location.search.includes('test')) window.__hero = { camera: st.camera, scene: st.scene, size: st.size };   // headless framing checks
     });
@@ -27,7 +38,7 @@ const Drift = ({ state, still }) => {
 };
 
 const HeroScene = () => {
-    const state = useRef(initialState({ windKn: 17, sea: 'houle' }));
+    const state = useRef(initialState({ windKn: 19, sea: 'houle' }));
     const box = useRef(); const [visible, setVisible] = useState(true);
     const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     useEffect(() => {
@@ -38,14 +49,12 @@ const HeroScene = () => {
     }, []);
     return (
         <div ref={box} className="hero-canvas" aria-hidden="true">
-            <Canvas frameloop={visible ? 'always' : 'never'} camera={{ position: [6, 2.2, 8], fov: 38, near: 0.1, far: 6000 }}
+            <Canvas frameloop={visible ? 'always' : 'never'} camera={{ position: [-8, 2, -3], fov: 34, near: 0.1, far: 6000 }}
                     dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }}>
-                <hemisphereLight args={['#5d8fb0', '#020a12', 0.55]} />
-                <directionalLight position={[6, 2.2, -3]} intensity={1.6} color="#ffd9b0" />
-                <directionalLight position={[-4, 3, 5]} intensity={0.5} color="#3fc8ff" />
-                <Sea state={state} y={0} palette={DUSK} hull={false} />
+                <Lights state={state} sun={EVENING.sun} sunColor="#ffc08a" sunI={2.6} fill="#a9cbe0" fillI={0.75} sky="#7ea6bf" ground="#123a4c" skyI={0.7} />
+                <Sea state={state} y={0} palette={EVENING} hull={false} />
                 <Suspense fallback={null}><Windsurfer state={state} /></Suspense>
-                <Spray state={state} />
+                <Spray state={state} color="#fff0e2" opacity={0.9} />
                 <Drift state={state} still={still} />
             </Canvas>
         </div>

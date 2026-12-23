@@ -11,11 +11,12 @@ const HeroScene = lazy(() => import('./HeroScene'));
 const IMG = `${import.meta.env.BASE_URL}img/photos/`;
 const PROJ = `${import.meta.env.BASE_URL}img/projects/`;
 const USER = { name: 'Matthieu Laborie', login: 'laborima', url: 'https://github.com/laborima', mail: 'ocearo@leslaborie.org' };
-const PHOTOS = [      // 4 portraits + 1 landscape spanning two columns: two full rows of three
+const PHOTOS = [      // first row: portrait, landscape, portrait; second row: three portraits
     { src: 'planche-1.webp', alt: 'Matthieu en planche à voile, au planing, voile bordée', alt_en: 'Matthieu windsurfing, planing, sail sheeted in', alt_pt: 'Matthieu velejando de windsurf em planeio, com a vela caçada' },
-    { src: 'plongee.webp', alt: 'Matthieu en combinaison de plongée, de retour sur le bateau, masque autour du cou', alt_en: 'Matthieu in a diving suit, back on the boat, mask round his neck', alt_pt: 'Matthieu de roupa de mergulho, de volta ao barco, com a máscara no pescoço' },
-    { src: 'planche-3.webp', alt: 'Matthieu accroché au harnais, pieds dans les straps', alt_en: 'Matthieu hooked in, feet in the straps', alt_pt: 'Matthieu no trapézio, com os pés nas alças' },
     { src: 'planche-saut.webp', alt: 'Matthieu en saut devant la plage, la planche à la verticale', alt_en: 'Matthieu jumping off the beach, the board upright', alt_pt: 'Matthieu saltando de windsurf perto da praia, com a prancha na vertical', wide: true },
+    { src: 'planche-3.webp', alt: 'Matthieu accroché au harnais, pieds dans les straps', alt_en: 'Matthieu hooked in, feet in the straps', alt_pt: 'Matthieu no trapézio, com os pés nas alças' },
+    { src: 'barre.webp', alt: 'Matthieu à la barre d\'un voilier, en ciré, gilet et longe', alt_en: 'Matthieu at the helm of a sailing boat, in oilskins, lifejacket and tether', alt_pt: 'Matthieu no leme de um veleiro, com jaqueta impermeável, colete salva-vidas e cabo de segurança', helm: true },
+    { src: 'plongee.webp', alt: 'Matthieu en combinaison de plongée, de retour sur le bateau, masque autour du cou', alt_en: 'Matthieu in a diving suit, back on the boat, mask round his neck', alt_pt: 'Matthieu de roupa de mergulho, de volta ao barco, com a máscara no pescoço' },
     { src: 'combi.webp', alt: 'Matthieu en combinaison et harnais, de retour sur la plage', alt_en: 'Matthieu in wetsuit and harness, back on the beach', alt_pt: 'Matthieu de neoprene e trapézio, voltando para a praia' },
 ];
 
@@ -29,13 +30,16 @@ const Lightbox = ({ i, list, onClose, onGo }) => {
     return (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={p.alt} onClick={onClose}>
             <img src={p.url} alt={p.alt} onClick={(e) => e.stopPropagation()} />
-            {many ? <button className="lb-btn lb-prev" aria-label={tr('Photo précédente', 'Previous photo', 'Foto anterior')} onClick={(e) => { e.stopPropagation(); onGo(-1); }}>‹</button> : null}
-            {many ? <button className="lb-btn lb-next" aria-label={tr('Photo suivante', 'Next photo', 'Próxima foto')} onClick={(e) => { e.stopPropagation(); onGo(1); }}>›</button> : null}
-            <button className="lb-btn lb-close" aria-label={tr('Fermer', 'Close', 'Fechar')} onClick={onClose}>×</button>
+            {many ? <button className="lb-btn lb-prev" aria-label={tr('Photo précédente', 'Previous photo', 'Foto anterior')} onClick={(e) => { e.stopPropagation(); onGo(-1); }}>{Icon.prev}</button> : null}
+            {many ? <button className="lb-btn lb-next" aria-label={tr('Photo suivante', 'Next photo', 'Próxima foto')} onClick={(e) => { e.stopPropagation(); onGo(1); }}>{Icon.next}</button> : null}
+            <button className="lb-btn lb-close" aria-label={tr('Fermer', 'Close', 'Fechar')} onClick={onClose}>{Icon.close}</button>
         </div>
     );
 };
 const Icon = {
+    prev: <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" d="M15 5l-7 7 7 7" /></svg>,
+    next: <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" d="M9 5l7 7-7 7" /></svg>,
+    close: <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" d="M6 6l12 12M18 6 6 18" /></svg>,
     github: <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>,
     play: <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>,
     linkedin: <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.8v1.5h.06c.53-1 1.83-2.06 3.77-2.06 4.03 0 4.77 2.65 4.77 6.1v5.46h-4v-4.84c0-1.16-.02-2.64-1.61-2.64-1.61 0-1.86 1.26-1.86 2.56v4.92h-4v-11Z" /></svg>,
@@ -105,14 +109,16 @@ export default function Profile({ onPlay }) {
                 <div className="wrap hero-copy">
                     <h1>{user.name}</h1>
                     <p className="lead">{field(highlights, 'tagline')}</p>
-                    <ul className="chips">
-                        {field(highlights, 'facts').map((f) => <li key={f} className="chip"><i />{f}</li>)}
+                    <ul className="facts">
+                        {field(highlights, 'facts').map((f) => <li key={f}>{f}</li>)}
                     </ul>
                     <div className="cta">
                         <button className="btn btn-primary" onClick={onPlay}>{Icon.play}{tr('Jouer à Ride', 'Play Ride', 'Jogar o Ride')}</button>
-                        <a className="btn btn-ghost" href={user.url} target="_blank" rel="noreferrer">{Icon.github}GitHub · {user.login}</a>
-                        {showcase.linkedin ? <a className="btn btn-ghost" href={showcase.linkedin} target="_blank" rel="noreferrer">{Icon.linkedin}{tr('Parcours pro', 'Career', 'Perfil profissional')}</a> : null}
-                        <a className="btn btn-ghost" href={`mailto:${user.mail}`}>{Icon.mail}{tr('Contact', 'Contact', 'Contato')}</a>
+                        <div className="links">
+                            <a className="text-link" href={user.url} target="_blank" rel="noreferrer">{Icon.github}GitHub · {user.login}</a>
+                            {showcase.linkedin ? <a className="text-link" href={showcase.linkedin} target="_blank" rel="noreferrer">{Icon.linkedin}{tr('Parcours pro', 'Career', 'Perfil profissional')}</a> : null}
+                            <a className="text-link" href={`mailto:${user.mail}`}>{Icon.mail}{tr('Contact', 'Contact', 'Contato')}</a>
+                        </div>
                     </div>
                 </div>
                 <p className="hero-caption">{tr('Rendu en temps réel : mon avatar sur la mer d\'Ocearo', 'Real-time render: my avatar on the Ocearo sea', 'Em tempo real: meu avatar velejando no mar do Ocearo')}</p>
@@ -120,23 +126,18 @@ export default function Profile({ onPlay }) {
 
 
             <section className="section water" id="mer">
-                <div className="wrap water-grid">
-                    <figure className="portrait">
-                        <img src={IMG + 'barre.webp'} alt={tr('Matthieu à la barre d\'un voilier, en ciré, gilet et longe', 'Matthieu at the helm of a sailing boat, in oilskins, lifejacket and tether', 'Matthieu no leme de um veleiro, com jaqueta impermeável, colete salva-vidas e cabo de segurança')} loading="lazy" />
-                        <figcaption><span>{tr('À la barre', 'At the helm', 'No leme')}</span></figcaption>
-                    </figure>
-                    <div className="water-copy">
-                        <div className="section-head">
-                            <h2>{tr('Voile, planche à voile, plongée', 'Sailing, windsurfing, diving', 'Vela, windsurf e mergulho')}</h2>
-                            <p className="lead">{tr('La plupart de ces projets sont partis d\'un besoin sur l\'eau : savoir s\'il y aura du vent, voir le trafic la nuit, surveiller le mouillage.', 'Most of these projects started from a need on the water: knowing whether there will be wind, seeing the traffic at night, keeping an eye on the anchor.', 'Quase todos esses projetos nasceram de alguma necessidade no mar: saber se vai ventar, enxergar o tráfego à noite, ficar de olho na âncora.')}</p>
-                        </div>
-                        <div className="gallery">
-                            {PHOTOS.map((p, i) => (
-                                <button key={p.src} className={`shot ${p.wide ? 'wide' : ''}`} onClick={() => setPhoto({ list: gallery, i })} aria-label={`${tr('Agrandir', 'Enlarge', 'Ampliar')} : ${field(p, 'alt')}`}>
-                                    <img src={IMG + p.src} alt={field(p, 'alt')} loading="lazy" />
-                                </button>
-                            ))}
-                        </div>
+                <div className="wrap">
+                    <div className="section-head">
+                        <h2>{tr('Voile, planche à voile, plongée', 'Sailing, windsurfing, diving', 'Vela, windsurf e mergulho')}</h2>
+                        <p className="lead">{tr('La plupart de ces projets sont partis d\'un besoin sur l\'eau : savoir s\'il y aura du vent, voir le trafic la nuit, surveiller le mouillage.', 'Most of these projects started from a need on the water: knowing whether there will be wind, seeing the traffic at night, keeping an eye on the anchor.', 'Quase todos esses projetos nasceram de alguma necessidade no mar: saber se vai ventar, enxergar o tráfego à noite, ficar de olho na âncora.')}</p>
+                    </div>
+                    <div className="gallery">
+                        {PHOTOS.map((p, i) => (
+                            <button key={p.src} className={`shot ${p.wide ? 'wide' : ''} ${p.helm ? 'helm' : ''}`} onClick={() => setPhoto({ list: gallery, i })} aria-label={`${tr('Agrandir', 'Enlarge', 'Ampliar')} : ${field(p, 'alt')}`}>
+                                <img src={IMG + p.src} alt={field(p, 'alt')} loading="lazy" />
+                                {p.helm ? <span className="shot-caption">{tr('À la barre', 'At the helm', 'No leme')}</span> : null}
+                            </button>
+                        ))}
                     </div>
                 </div>
             </section>
@@ -150,8 +151,8 @@ export default function Profile({ onPlay }) {
                         <p className="lead">{tr('Logiciel de navigation, capteurs et objets construits de A à Z. Le code est sur GitHub quand il y en a.', 'Navigation software, sensors and things built from scratch. The code is on GitHub when there is some.', 'Software de navegação, sensores e objetos feitos do zero. Quando tem código, ele está no GitHub.')}</p>
                     </div>
                     <div className="projects">
-                        {showcase.projects.map((p, i) => (
-                            <article key={p.id} className={`project ${i % 2 ? 'flip' : ''}`}>
+                        {showcase.projects.map((p) => (
+                            <article key={p.id} className={`project ${p.id}`}>
                                 <div className={`project-img ${p.contain ? 'contain' : ''}`}><img src={PROJ + p.image} alt={field(p, 'alt')} loading="lazy" /></div>
                                 <div className="project-copy">
                                     <h3>{p.name}</h3>
@@ -179,11 +180,13 @@ export default function Profile({ onPlay }) {
                 </div>
             </section>
 
-            <section className="section ride" id="ride">
-                <div className="wrap feature">
-                    <div className="feature-copy">
+            <section className="ride" id="ride">
+                <img className="ride-shot" src={`${import.meta.env.BASE_URL}img/windsurfer.webp`} alt={tr('Le jeu Ride : le planchiste sur la mer d\'Ocearo', 'The Ride game: the windsurfer on the Ocearo sea', 'O jogo Ride: o windsurfista no mar do Ocearo')} loading="lazy" />
+                <div className="wrap ride-body">
+                    <div className="ride-copy">
                         <h2>{tr('Ride, sur la mer d\'Ocearo', 'Ride, on the Ocearo sea', 'Ride, no mar do Ocearo')}</h2>
                         <p className="lead">{tr('Un jeu de planche à voile et de wing foil dans le navigateur, avec mon avatar 3D, sur la mer et le ciel d\'Ocearo UI. Il s\'installe aussi comme une application sur téléphone.', 'A windsurfing and wing foiling game in the browser, with my 3D avatar, on the sea and sky of Ocearo UI. It also installs as an app on a phone.', 'Um jogo de windsurf e wing foil que roda no navegador, com meu avatar em 3D, no mar e no céu do Ocearo UI. Também dá para instalar como aplicativo no celular (o jogo está em inglês).')}</p>
+                        <div className="cta"><button className="btn btn-primary" onClick={onPlay}>{Icon.play}{tr('Jouer maintenant', 'Play now', 'Jogar agora')}</button></div>
                         <ul className="ticks">
                             {lang === 'fr' ? <>
                                 <li><span><b>Freestyle, slalom, balade</b> : combos, chrono, 21 défis et records.</span></li>
@@ -202,16 +205,10 @@ export default function Profile({ onPlay }) {
                                 <li><span><b>Keyboard, touch or PlayStation controller</b>, and a demo that runs through everything.</span></li>
                             </>}
                         </ul>
-                        <div className="cta left"><button className="btn btn-primary" onClick={onPlay}>{Icon.play}{tr('Jouer maintenant', 'Play now', 'Jogar agora')}</button></div>
+                        <p className="gear">JP Australia Magic Ride 119 · Duotone E_Pace 6.2</p>
                     </div>
-                    <button className="media" onClick={onPlay} aria-label={tr('Jouer à Ride', 'Play Ride', 'Jogar o Ride')}>
-                        <img src={`${import.meta.env.BASE_URL}img/windsurfer.webp`} alt={tr('Le jeu Ride : le planchiste sur la mer d\'Ocearo', 'The Ride game: the windsurfer on the Ocearo sea', 'O jogo Ride: o windsurfista no mar do Ocearo')} loading="lazy" />
-                        <span className="media-play">{Icon.play}</span>
-                        <span className="tag">JP Australia Magic Ride 119 · Duotone E_Pace 6.2</span>
-                    </button>
                 </div>
             </section>
-
 
             <footer className="about-foot">
                 <div className="wrap">

@@ -9,12 +9,12 @@ const S = new THREE.Vector3(), E = new THREE.Vector3(), W = new THREE.Vector3(),
 const u = new THREE.Vector3(), pole = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 
 /** Position and rotation of obj in the frame of root (root's own scale removed). */
-const inRoot = (root, obj, pos, quat) => {
+export const inRoot = (root, obj, pos, quat) => {
     _inv.copy(root.matrixWorld).invert();
     _m.multiplyMatrices(_inv, obj.matrixWorld).decompose(pos || _p, quat || _q, _s);
 };
 /** Set obj's local rotation so that its rotation in the root frame becomes q. */
-const setRootQuat = (root, obj, q) => {
+export const setRootQuat = (root, obj, q) => {
     inRoot(root, obj.parent, null, _qp);
     obj.quaternion.copy(_qp.invert().multiply(q));
     obj.updateMatrixWorld(true);
@@ -35,7 +35,31 @@ export const makeArmIK = (root) => {
         }))).filter((x) => x.upper && x.fore && x.hand && x.grip);
     const hips = get('Hips'), chest = get('Spine2') || get('Spine1') || get('Spine');
     const H = new THREE.Vector3(), C = new THREE.Vector3(), out = new THREE.Vector3();
-    const gq = new THREE.Quaternion();
+    const gq = new THREE.Quaternion(), rel = new THREE.Quaternion(), axis = new THREE.Vector3();
+    // the hand's rotation on the forearm in the bind pose: what the wrist adds to it is measured from there
+    let skeleton = null; root.traverse((o) => { if (o.isSkinnedMesh && !skeleton) skeleton = o.skeleton; });
+    const bind = (o) => { const i = skeleton ? skeleton.bones.indexOf(o) : -1; return i < 0 ? null : new THREE.Matrix4().copy(skeleton.boneInverses[i]); };
+    for (const arm of arms) {
+        const f = arm.isArm && bind(arm.fore), h = arm.isArm && bind(arm.hand), up = arm.isArm && bind(arm.upper);
+        if (up && f) { arm.foreRest = new THREE.Quaternion(); up.multiply(_m.copy(f).invert()).decompose(_p, arm.foreRest, _s); }
+        if (f && h) { arm.rest = new THREE.Quaternion(); f.multiply(h.invert()).decompose(_p, arm.rest, _s); arm.rest.invert(); }
+    }
+    /** The forearm takes half of the hand's roll (radius over ulna), so that the wrist is not wrung like a cloth. */
+    const roll = (arm, q) => {
+        const { fore, hand } = arm; if (!arm.rest) return;
+        axis.copy(hand.position).normalize();
+        // start from a forearm without roll: the mixer does not rewrite a bone whose clip stands still, and last frame's would add up
+        rel.copy(arm.foreRest).invert().multiply(fore.quaternion);
+        fore.quaternion.multiply(_q.setFromAxisAngle(axis, -2 * Math.atan2(rel.x * axis.x + rel.y * axis.y + rel.z * axis.z, rel.w))); fore.updateMatrixWorld(true);
+        inRoot(root, fore, null, _q);
+        rel.copy(_q).invert().multiply(q).multiply(arm.rest);
+        let t = 2 * Math.atan2(rel.x * axis.x + rel.y * axis.y + rel.z * axis.z, rel.w);
+        // stay on the same side of the half-turn as the frame before, or the forearm would spin round at once
+        const near = Math.abs(arm.t || 0) > 1.35 * Math.PI ? 0 : arm.t || 0;
+        t -= 2 * Math.PI * Math.round((t - near) / (2 * Math.PI)); arm.t = t;
+        const k = 0.5 + 0.2 * Math.min(1, Math.max(0, Math.abs(t) - 1) / 2);              // a hand turned far over takes more of the arm along
+        fore.quaternion.multiply(rel.setFromAxisAngle(axis, t * k)); fore.updateMatrixWorld(true);
+    };
     /** weight: 0..1 (blend between the animation and the IK) */
     return (weight = 1) => {
         if (!arms.length || weight <= 0) return;
@@ -65,6 +89,7 @@ export const makeArmIK = (root) => {
             turn(root, upper, a.subVectors(E, S), b.subVectors(E2, S));
             inRoot(root, fore, E); inRoot(root, hand, W);
             turn(root, fore, a.subVectors(W, E), b.subVectors(T, E));
+            roll(arm, gq);
             if (weight >= 1) setRootQuat(root, hand, gq);
             else { inRoot(root, hand, null, _q); setRootQuat(root, hand, _q.slerp(gq, weight)); }
         }
